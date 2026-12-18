@@ -1,7 +1,7 @@
 import type { EventSink } from "../entities/events";
 import { field } from "../config/display";
 import {
-  player,
+  player as playerSize,
   enemy as enemySize,
   projectile,
   defenseLineY,
@@ -15,8 +15,9 @@ import { awardEnemyKill } from "./scoring";
 /** Fire upward from the ship if the previous player shot is gone. */
 export function firePlayerProjectile(run: Run, emit?: EventSink) {
   if (run.projectiles.some((shot) => shot.owner === "player")) return;
-  run.projectiles.push({ x: run.playerX, y: defenseLineY, owner: "player" });
-  emit?.({ type: "player-fired", x: run.playerX, y: defenseLineY });
+  const x = run.player.x;
+  run.projectiles.push({ x, y: defenseLineY, owner: "player" });
+  emit?.({ type: "player-fired", x, y: defenseLineY });
 }
 
 /** Check whether a projectile’s center is inside the target hitbox, including its edges. */
@@ -45,13 +46,13 @@ function hitFormation(run: Run, shot: Projectile, emit?: EventSink) {
 
 /** Absorb a shot that hits the player and deduct a life if the ship is vulnerable. */
 function hitPlayer(run: Run, shot: Projectile, emit?: EventSink) {
-  if (!hits(shot, { x: run.playerX, y: player.centerY }, player)) return false;
-  // The deadline is exclusive. Protection also absorbs subsequent hits within the same tick.
-  if (run.tick < run.protectedUntilTick || run.status === "lost") return true;
-  run.lives--;
-  emit?.({ type: "ship-hit", x: run.playerX, y: player.centerY });
-  if (run.lives === 0) run.status = "lost";
-  else run.protectedUntilTick = run.tick + player.respawnProtectionTicks;
+  const { player } = run;
+  if (!hits(shot, player, playerSize)) return false;
+  if (run.status === "lost") return true;
+  const outcome = player.takeHit(run.tick);
+  if (outcome === "absorbed") return true;
+  emit?.({ type: "ship-hit", x: player.x, y: player.y });
+  if (outcome === "defeated") run.status = "lost";
   return true;
 }
 

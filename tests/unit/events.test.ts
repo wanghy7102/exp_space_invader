@@ -1,7 +1,7 @@
+import { putPlayerOnLastLife } from "../fixtures/player";
 import { expect, it } from "vitest";
 import type { GameEvent } from "../../src/entities/events";
 import { createRun, simulateTick } from "../../src/systems/combat";
-import { player } from "../../src/config/gameplay";
 
 /** Capture one tick of effects without depending on Phaser or audio. */
 function tick(run: ReturnType<typeof createRun>, fire = false) {
@@ -19,7 +19,7 @@ it("emits fire only when the game accepts the shot", () => {
   const run = createRun();
   expect(tick(run, true)).toContainEqual({
     type: "player-fired",
-    x: run.playerX,
+    x: run.player.x,
     y: 570,
   });
   expect(tick(run, true)).toEqual([]);
@@ -27,11 +27,12 @@ it("emits fire only when the game accepts the shot", () => {
 
 it("reports the impact and game over once on the final life", () => {
   const run = createRun();
-  run.lives = 1;
-  run.projectiles.push({ owner: "enemy", x: run.playerX, y: player.centerY });
+  putPlayerOnLastLife(run);
+  const defeatTick = run.tick + 1;
+  run.projectiles.push({ owner: "enemy", x: run.player.x, y: run.player.y });
   expect(tick(run)).toEqual([
-    { type: "ship-hit", x: run.playerX, y: player.centerY },
-    { type: "game-over", tick: 1 },
+    { type: "ship-hit", x: run.player.x, y: run.player.y },
+    { type: "game-over", tick: defeatTick },
   ]);
   expect(tick(run)).toEqual([]);
 });

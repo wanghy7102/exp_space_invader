@@ -59,7 +59,7 @@ export class GameHud {
     updateText(this.targets, run.enemies.length + " LEFT");
     updateText(this.score, String(run.score));
     updateText(this.best, String(bestScore));
-    updateText(this.lives, String(run.lives));
+    updateText(this.lives, String(run.player.lives));
     updateText(this.wave, String(run.wave));
   }
 }

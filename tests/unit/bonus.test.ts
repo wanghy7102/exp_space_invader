@@ -1,13 +1,17 @@
+import { Player } from "../../src/entities/Player";
 import type { BonusCraft } from "../../src/entities/combat";
 import { expect, it } from "vitest";
 import { field } from "../../src/config/display";
 import { bonusCraft } from "../../src/config/scoring";
 import { advanceBonus, hitBonus } from "../../src/systems/bonus";
 
+/** Set up a bonus flight whose payout can earn an extra ship. */
 function createFlight() {
+  const ship = new Player();
+  ship.takeHit(0);
   return {
     score: 1490,
-    lives: 2,
+    player: ship,
     tick: 1,
     bonus: null as BonusCraft | null,
     nextBonusTick: 0,
@@ -29,7 +33,7 @@ it.each([
     expect(hitBonus(run, shot, () => sample)).toBe(true);
     expect(hitBonus(run, shot, () => sample)).toBe(false);
     expect(run.score).toBe(1490 + points);
-    expect(run.lives).toBe(3);
+    expect(run.player.lives).toBe(3);
     expect(run.nextBonusTick).toBeGreaterThan(run.tick);
   },
 );

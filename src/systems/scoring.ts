@@ -1,7 +1,7 @@
 import { enemyPoints, extraLifeScore } from "../config/scoring";
 import type { EnemyType, Run } from "../entities/combat";
 
-type ScoreState = Pick<Run, "score" | "lives">;
+type ScoreState = Pick<Run, "score" | "player">;
 
 /** Add points and report whether crossing the threshold awarded an extra life. */
 export function awardPoints(run: ScoreState, points: number) {
@@ -9,7 +9,7 @@ export function awardPoints(run: ScoreState, points: number) {
   run.score += points;
   const earnedLife =
     previousScore < extraLifeScore && run.score >= extraLifeScore;
-  if (earnedLife) run.lives++;
+  if (earnedLife) run.player.grantLife();
   return earnedLife;
 }
 
