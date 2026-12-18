@@ -3,16 +3,17 @@ import type { EnemyType, Run } from "../entities/combat";
 
 type ScoreState = Pick<Run, "score" | "lives">;
 
-/** Add points and award one extra life when the total first reaches the threshold. */
+/** Add points and report whether crossing the threshold awarded an extra life. */
 export function awardPoints(run: ScoreState, points: number) {
   const previousScore = run.score;
   run.score += points;
-  if (previousScore < extraLifeScore && run.score >= extraLifeScore) {
-    run.lives++;
-  }
+  const earnedLife =
+    previousScore < extraLifeScore && run.score >= extraLifeScore;
+  if (earnedLife) run.lives++;
+  return earnedLife;
 }
 
-/** Award points for the defeated enemy’s type. */
+/** Award points for the defeated enemy’s type and report whether they earned a life. */
 export function awardEnemyKill(run: ScoreState, type: EnemyType) {
-  awardPoints(run, enemyPoints[type]);
+  return awardPoints(run, enemyPoints[type]);
 }

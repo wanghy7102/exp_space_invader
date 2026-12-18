@@ -1,3 +1,9 @@
+@font-face {
+  font-family: "Flight Deck";
+  src: url("./assets/flight-deck.ttf") format("truetype");
+  font-display: swap;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -141,4 +147,154 @@ body.calibration footer {
 .stats dd {
   margin: 0;
   color: #5cffff;
+}
+
+body:not(.calibration) #screen {
+  --rim: #3f5264;
+  isolation: isolate;
+  box-shadow:
+    0 0 0 2px #101d29,
+    0 0 0 5px var(--rim),
+    0 0 0 8px #111a25,
+    0 2px 32px #031119;
+}
+
+body.crt-enabled #screen {
+  border-radius: 2.2%;
+  overflow: clip;
+}
+
+body.crt-enabled #screen::after {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at center, transparent 60%, #02051347 119%),
+    repeating-linear-gradient(#03051b1a 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 24px #50c3fc21;
+  content: "";
+  pointer-events: none;
+}
+
+body:not(.calibration) header {
+  border-bottom-color: #29444d;
+  background: #0c1725;
+}
+
+body:not(.calibration) h1 {
+  color: #f9e9bd;
+  font-family: "Flight Deck", monospace;
+  letter-spacing: 0;
+  font-weight: normal;
+  text-shadow: none;
+}
+
+body:not(.calibration) h1 span {
+  color: inherit;
+}
+
+body:not(.calibration) .stats,
+body:not(.calibration) #targets,
+body:not(.calibration) #screen section {
+  font-family: "Flight Deck", monospace;
+  font-weight: normal;
+}
+
+body:not(.calibration) #screen button {
+  font: inherit;
+  font-size: 3.6cqw;
+}
+
+body:not(.calibration) kbd {
+  box-shadow: none;
+  background: #161f2c;
+  border-color: #3f5264;
+  border-radius: 1px;
+}
+
+body:not(.calibration) #screen button {
+  background: #f9df90;
+  box-shadow: 0 4px #94764c;
+}
+
+body:not(.calibration) #screen button:is(:hover, :focus-visible) {
+  background: #fff0bd;
+}
+
+.presentation-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2cqw;
+  margin: 2.5cqw 0 0;
+  color: #c5d4db;
+  font-size: 3cqw;
+}
+
+.presentation-controls button {
+  min-height: 28px;
+  padding: 0.9cqw 1.8cqw;
+  border: 1px solid #657783;
+  background: #142331;
+  color: #d5e8ef;
+  box-shadow: none;
+  font: inherit;
+}
+
+.presentation-controls button[aria-pressed="true"] {
+  border-color: #6bdeb5;
+  background: #1d4944;
+  color: #e1fff4;
+}
+
+.presentation-controls button:hover {
+  border-color: #fff0bd;
+}
+
+.presentation-controls label {
+  display: inline-flex;
+  gap: 1cqw;
+  align-items: center;
+}
+
+.presentation-controls input {
+  width: 18cqw;
+  margin: 0;
+  accent-color: #6bdeb5;
+}
+
+body.calibration .presentation-controls {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  body:not(.calibration) main {
+    position: relative;
+  }
+
+  body:not(.calibration) main::before,
+  body:not(.calibration) main::after {
+    position: absolute;
+    z-index: -1;
+    top: 10%;
+    bottom: 21%;
+    width: clamp(48px, 10vw, 124px);
+    border: 1px solid #2a414d;
+    background:
+      repeating-linear-gradient(0deg, #0e1b28 0 6px, transparent 6px 10px)
+        center 42% / 32% 42% no-repeat,
+      linear-gradient(105deg, #0e1c2c, #142a35);
+    content: "";
+  }
+
+  body:not(.calibration) main::before {
+    right: calc(100% + 16px);
+    clip-path: polygon(100% 0, 100% 100%, 16% 87%, 0 13%);
+  }
+
+  body:not(.calibration) main::after {
+    left: calc(100% + 16px);
+    clip-path: polygon(0 0, 100% 13%, 84% 87%, 0 100%);
+  }
 }

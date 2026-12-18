@@ -1,7 +1,9 @@
 import type Phaser from "phaser";
 import { field } from "../config/display";
 import { bunkerCellSize } from "../config/bunkers";
-import { defenseLineY, player } from "../config/gameplay";
+import { defenseLineY, player, simulation } from "../config/gameplay";
+import type { GameEvent } from "../entities/events";
+import { PixelBursts } from "./PixelBursts";
 import type { Run } from "../systems/combat";
 import { seededRandom } from "../utils/random";
 import { makeStars } from "../systems/stars";
@@ -15,7 +17,9 @@ const starfield = {
   dim: 0x333966,
 };
 const dash = { inset: 4, spacing: 12, width: 6, height: 2, color: 0x314169 };
-const bunkerColor = 0x37bd87;
+const bunkerColor = 0x278d6e;
+const bunkerRim = 0x5bd7a5;
+const bunkerRimHeight = 1;
 const protectionBlinkTicks = 6;
 const projectileColors = { player: 0x60ffcf, enemy: 0xff4459 };
 const projectileLayers = [
@@ -26,28 +30,69 @@ const projectileLayers = [
 
 export class GameRenderer {
   private readonly stars = makeStars(seededRandom(starfield.seed));
+  private readonly bursts = new PixelBursts();
+
   /** Use the scene’s graphics layer to draw the playfield. */
-  constructor(private readonly graphics: Phaser.GameObjects.Graphics) {}
+  constructor(
+    private readonly graphics: Phaser.GameObjects.Graphics,
+    private readonly reducedMotion = false,
+  ) {}
+
+  /** Process the visual events of one simulation tick. */
+  updateEffects(events: readonly GameEvent[]) {
+    if (!this.reducedMotion) this.bursts.update(events);
+  }
+
+  /** Let the final burst finish after the simulation has stopped. */
+  finishEffects(deltaMs: number) {
+    // Convert render time to the same tick units used by active-play particles.
+    return this.bursts.ageBy(deltaMs / simulation.tickDurationMs);
+  }
+
+  /** Clear transient visual effects before a new run. */
+  resetEffects() {
+    this.bursts.reset();
+  }
 
   /** Redraw the playfield from the current simulation state. */
   render(run: Run) {
     this.graphics.clear();
-    this.drawBackground(run.tick);
+    const animationTick = this.reducedMotion ? 0 : run.tick;
+    this.drawBackground(animationTick);
     for (const enemy of run.enemies)
-      drawSprite(this.graphics, enemy.type, enemy.x, enemy.y);
+      drawSprite(this.graphics, enemy.type, enemy.x, enemy.y, animationTick);
     this.drawBunkers(run.bunkers);
-    if (run.bonus) drawSprite(this.graphics, "bonus", run.bonus.x, run.bonus.y);
-    if (shipVisible(run))
-      drawSprite(this.graphics, "player", run.playerX, player.centerY);
+    if (run.bonus)
+      drawSprite(
+        this.graphics,
+        "bonus",
+        run.bonus.x,
+        run.bonus.y,
+        animationTick,
+      );
+    if (shipVisible(run, this.reducedMotion))
+      drawSprite(
+        this.graphics,
+        "player",
+        run.playerX,
+        player.centerY,
+        animationTick,
+      );
     for (const projectile of run.projectiles) this.drawProjectile(projectile);
+    this.bursts.draw(this.graphics);
   }
 
   /** Draw the occupied cells of each bunker so damage leaves visible gaps. */
   private drawBunkers(bunkers: Run["bunkers"]) {
-    this.graphics.fillStyle(bunkerColor);
     for (const bunker of bunkers) {
-      for (const { x, y } of bunker.cells)
-        this.graphics.fillRect(x, y, bunkerCellSize, bunkerCellSize);
+      for (const { x, y } of bunker.cells) {
+        this.graphics
+          .fillStyle(bunkerColor)
+          .fillRect(x, y, bunkerCellSize, bunkerCellSize);
+        this.graphics
+          .fillStyle(bunkerRim)
+          .fillRect(x, y, bunkerCellSize, bunkerRimHeight);
+      }
     }
   }
 
@@ -80,9 +125,9 @@ export class GameRenderer {
 }
 
 /** Decide whether to draw the ship during normal play or its protection blink. */
-function shipVisible(run: Run) {
+function shipVisible(run: Run, reducedMotion: boolean) {
   if (run.status === "lost") return false;
-  if (run.tick >= run.protectedUntilTick) return true;
+  if (reducedMotion || run.tick >= run.protectedUntilTick) return true;
   // Alternate visible and hidden blocks of ticks. Pausing freezes the blink with the run.
   return Math.floor(run.tick / protectionBlinkTicks) % 2 === 0;
 }

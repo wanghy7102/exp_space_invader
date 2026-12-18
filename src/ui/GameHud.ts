@@ -7,18 +7,18 @@ const messages: Record<
 > = {
   ready: {
     title: "",
-    button: "Start [Enter]",
-    status: "Ready · Keyboard required",
+    button: "Start",
+    status: "Ready · Press Enter to start",
   },
   playing: { title: "", button: "", status: "Playing · One shot at a time" },
   paused: {
     title: "Paused",
-    button: "Resume [P]",
+    button: "Resume",
     status: "Paused · Press P to resume",
   },
   lost: {
     title: "Game over",
-    button: "Retry [Enter]",
+    button: "Retry",
     status: "Lost · Press Enter to retry",
   },
 };

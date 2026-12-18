@@ -1,3 +1,4 @@
+import type { EventSink } from "../entities/events";
 import { field } from "../config/display";
 import { player, fireTiming } from "../config/gameplay";
 import type { PlayerInput, Run } from "../entities/combat";
@@ -25,6 +26,7 @@ export function createRun(): Run {
     tick: 0,
     status: "playing",
     heading: 1,
+    formationBeatProgress: 0,
     nextEnemyFireTick: fireTiming.initialDelayTicks,
     wave: startingWave,
     score: 0,
@@ -41,6 +43,7 @@ function beginNextWave(run: Run) {
   run.wave++;
   run.enemies = createFormation(run.wave);
   run.heading = 1;
+  run.formationBeatProgress = 0;
   run.projectiles = [];
   run.bunkers = createBunkers();
   run.bonus = null;
@@ -63,20 +66,28 @@ export function simulateTick(
   run: Run,
   input: PlayerInput,
   random: RandomSource,
+  emit?: EventSink,
 ) {
   if (run.status !== "playing") return;
   run.tick++;
   movePlayer(run, input.direction);
-  advanceFormation(run);
-  if (run.status !== "playing") return;
+  advanceFormation(run, emit);
+  if (hasEnded(run, emit)) return;
 
   erodeBunkers(run.bunkers, run.enemies);
-  if (input.fire) firePlayerProjectile(run);
+  if (input.fire) firePlayerProjectile(run, emit);
   advanceBonus(run, random);
-  advanceProjectiles(run, random);
+  advanceProjectiles(run, random, emit);
 
   // Losing the last life takes precedence over clearing the formation.
-  if (run.status !== "playing") return;
+  if (hasEnded(run, emit)) return;
   if (!run.enemies.length) beginNextWave(run);
   else if (run.tick === run.nextEnemyFireTick) fireEnemyProjectile(run, random);
+}
+
+/** Report an ending caused by the current tick. */
+function hasEnded(run: Run, emit?: EventSink) {
+  if (run.status === "playing") return false;
+  emit?.({ type: "game-over", tick: run.tick });
+  return true;
 }

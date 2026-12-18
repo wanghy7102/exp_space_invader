@@ -1,12 +1,14 @@
 import { simulation } from "../config/gameplay";
 import { createRun, simulateTick, type Run } from "../systems/combat";
 
+import type { GameEvent } from "../entities/events";
 import type { PlayerInput } from "../entities/combat";
 import type { RandomSource } from "../utils/random";
 
 export type Mode = "ready" | "paused" | Run["status"];
 
 export class GameSession {
+  onTick?: (events: readonly GameEvent[]) => void;
   onModeChange?: (mode: Mode) => void;
   run = createRun();
   private overlay: "ready" | "paused" | null = "ready";
@@ -46,7 +48,11 @@ export class GameSession {
     // Keep leftover time so display frames of different lengths produce the same fixed steps.
     while (this.elapsedMs >= simulation.tickDurationMs) {
       this.elapsedMs -= simulation.tickDurationMs;
-      simulateTick(this.run, readInput(), this.random);
+      const events: GameEvent[] = [];
+      simulateTick(this.run, readInput(), this.random, (event) =>
+        events.push(event),
+      );
+      this.onTick?.(events);
       if (this.run.status !== "playing") {
         this.elapsedMs = 0;
         this.onModeChange?.(this.mode);
