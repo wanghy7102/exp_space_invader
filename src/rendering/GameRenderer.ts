@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { field } from "../config/display";
 import { bunkerCellSize } from "../config/bunkers";
-import { defenseLineY, player, simulation } from "../config/gameplay";
+import { defenseLineY, simulation } from "../config/gameplay";
 import type { GameEvent } from "../entities/events";
 import { PixelBursts } from "./PixelBursts";
 import type { Run } from "../systems/combat";
@@ -74,8 +74,8 @@ export class GameRenderer {
       drawSprite(
         this.graphics,
         "player",
-        run.playerX,
-        player.centerY,
+        run.player.x,
+        run.player.y,
         animationTick,
       );
     for (const projectile of run.projectiles) this.drawProjectile(projectile);
@@ -127,7 +127,7 @@ export class GameRenderer {
 /** Decide whether to draw the ship during normal play or its protection blink. */
 function shipVisible(run: Run, reducedMotion: boolean) {
   if (run.status === "lost") return false;
-  if (reducedMotion || run.tick >= run.protectedUntilTick) return true;
+  if (reducedMotion || !run.player.isProtected(run.tick)) return true;
   // Alternate visible and hidden blocks of ticks. Pausing freezes the blink with the run.
   return Math.floor(run.tick / protectionBlinkTicks) % 2 === 0;
 }

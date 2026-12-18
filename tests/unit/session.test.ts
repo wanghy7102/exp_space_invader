@@ -1,3 +1,4 @@
+import { putPlayerOnLastLife, readRunState } from "../fixtures/player";
 import { it, expect } from "vitest";
 import { GameSession } from "../../src/game/GameSession";
 import { seededRandom } from "../../src/utils/random";
@@ -18,12 +19,12 @@ it("replays the same input at 30 and 120 frames per second", () => {
     });
     for (let frame = 0; frame < frames; frame++)
       session.advance(deltaMs, sample);
-    return session.run;
+    return readRunState(session.run);
   }
   const slow = replay(60, 2 * tickMs);
   expect(slow.tick).toBe(120);
   expect(slow.enemies).toHaveLength(39);
-  expect(slow.playerX).toBe(160);
+  expect(slow.player.x).toBe(160);
   expect(replay(240, tickMs / 2)).toEqual(slow);
 });
 it("freezes paused state and clears partial tick time on resume", () => {
@@ -45,14 +46,16 @@ it("restarts seeded play without extra transitions or stale shots", () => {
   for (let retry = 0; retry < 2; retry++) {
     session.startOrResume();
     expect(session.run.projectiles).toHaveLength(0);
-    session.run.lives = 1;
+    expect(session.run.player.lives).toBe(3);
+    putPlayerOnLastLife(session.run);
+    const defeatTick = session.run.tick + 1;
     session.run.projectiles.push({
       owner: "enemy",
-      x: session.run.playerX,
-      y: 584,
+      x: session.run.player.x,
+      y: session.run.player.y,
     });
     session.advance(tickMs, idle);
-    expect(session.run.tick).toBe(1);
+    expect(session.run.tick).toBe(defeatTick);
   }
   expect(modes).toEqual(["playing", "lost", "playing", "lost"]);
 });

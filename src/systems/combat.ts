@@ -1,6 +1,6 @@
 import type { EventSink } from "../entities/events";
-import { field } from "../config/display";
-import { player, fireTiming } from "../config/gameplay";
+import { Player } from "../entities/Player";
+import { fireTiming } from "../config/gameplay";
 import type { PlayerInput, Run } from "../entities/combat";
 import type { RandomSource } from "../utils/random";
 import { advanceBonus } from "./bonus";
@@ -20,7 +20,7 @@ const startingWave = 1;
 /** Initialize a new run with a full formation, intact cover, and a fresh score. */
 export function createRun(): Run {
   return {
-    playerX: field.width / 2,
+    player: new Player(),
     enemies: createFormation(startingWave),
     projectiles: [],
     tick: 0,
@@ -30,8 +30,6 @@ export function createRun(): Run {
     nextEnemyFireTick: fireTiming.initialDelayTicks,
     wave: startingWave,
     score: 0,
-    lives: player.startingLives,
-    protectedUntilTick: 0,
     bunkers: createBunkers(),
     bonus: null,
     nextBonusTick: 0,
@@ -54,13 +52,6 @@ function beginNextWave(run: Run) {
     waveDifficulty(run.wave).fireReduction;
 }
 
-/** Apply one tick of movement and keep the entire ship inside the field. */
-function movePlayer(run: Run, direction: number) {
-  const halfWidth = player.width / 2;
-  const targetX = run.playerX + direction * player.speedPerTick;
-  run.playerX = Math.max(halfWidth, Math.min(field.width - halfWidth, targetX));
-}
-
 /** Apply one tick of input, movement, firing, and outcome checks in game order. */
 export function simulateTick(
   run: Run,
@@ -70,7 +61,7 @@ export function simulateTick(
 ) {
   if (run.status !== "playing") return;
   run.tick++;
-  movePlayer(run, input.direction);
+  run.player.move(input.direction);
   advanceFormation(run, emit);
   if (hasEnded(run, emit)) return;
 
