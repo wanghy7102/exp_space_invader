@@ -13,6 +13,7 @@ const halfWidth = enemySize.width / 2;
 const halfHeight = enemySize.height / 2;
 
 export function waveDifficulty(wave: number) {
+  // Wave one uses the base settings. Each completed wave adds difficulty up to each cap.
   const cleared = wave - 1;
   const { depth, speed, fire } = difficultyCaps;
   return {
@@ -37,12 +38,15 @@ export function createFormation(wave: number): Enemy[] {
 }
 
 export function advanceFormation(run: Run) {
+  // The wave bonus sets the starting pace. Defeated enemies speed up the formation within the wave.
   const kills = initialCount - run.enemies.length;
   const speed =
     formation.initialSpeedPerTick +
     waveDifficulty(run.wave).speed +
     kills * formation.speedGainPerKill;
   const displacement = run.heading * speed;
+  // Compare the next center against bounds inset by half the hitbox width.
+  // This turns the formation before any surviving enemy would move offscreen.
   const atEdge = run.enemies.some(
     ({ x }) =>
       x + displacement < halfWidth ||
@@ -58,7 +62,8 @@ export function advanceFormation(run: Run) {
 }
 
 function lowestSurvivors(enemies: Enemy[]) {
-  // Every survivor in a column receives the same horizontal displacement.
+  // Column members share the same x coordinate because they move together.
+  // Larger y is lower on screen. Keep one shooter per occupied column.
   const byColumn = new Map<number, Enemy>();
   for (const enemy of enemies) {
     const current = byColumn.get(enemy.x);
@@ -78,6 +83,8 @@ export function fireEnemyProjectile(run: Run, random: () => number) {
     owner: "enemy",
   });
   const { minIntervalTicks, maxIntervalTicks } = fireTiming;
+  // Include both ends of the interval. The wave reduction shifts the whole range
+  // earlier while keeping the same amount of variation between shots.
   const intervalCount = maxIntervalTicks - minIntervalTicks + 1;
   run.nextEnemyFireTick =
     run.tick +

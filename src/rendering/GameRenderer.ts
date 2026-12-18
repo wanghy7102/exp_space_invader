@@ -77,5 +77,6 @@ export class GameRenderer {
 function shipVisible(run: Run) {
   if (run.status === "lost") return false;
   if (run.tick >= run.protectedUntilTick) return true;
+  // Alternate visible and hidden blocks of ticks. Pausing freezes the blink with the run.
   return Math.floor(run.tick / protectionBlinkTicks) % 2 === 0;
 }

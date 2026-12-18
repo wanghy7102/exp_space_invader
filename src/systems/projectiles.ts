@@ -38,6 +38,7 @@ function hitFormation(run: Run, shot: Projectile) {
 
 function hitPlayer(run: Run, shot: Projectile) {
   if (!hits(shot, { x: run.playerX, y: player.centerY }, player)) return false;
+  // The deadline is exclusive. Protection also absorbs subsequent hits within the same tick.
   if (run.tick < run.protectedUntilTick || run.status === "lost") return true;
   run.lives--;
   if (run.lives === 0) run.status = "lost";

@@ -38,6 +38,7 @@ export class GameSession {
     if (this.mode !== "playing") return;
     // Bound catch-up after a stall. Only consume a fire press when a tick runs.
     this.elapsedMs += Math.min(deltaMs, simulation.maxFrameMs);
+    // Keep leftover time so display frames of different lengths produce the same fixed steps.
     while (this.elapsedMs >= simulation.tickDurationMs) {
       this.elapsedMs -= simulation.tickDurationMs;
       simulateTick(this.run, readInput(), this.random);

@@ -10,10 +10,12 @@ type BonusScore = BonusFlight & Pick<Run, "score" | "lives">;
 const rightwardFlightChance = 0.5;
 const halfWidth = bonusCraft.width / 2;
 const halfHeight = bonusCraft.height / 2;
+// The craft is fully offscreen once its center is half a sprite width beyond the field.
 const leftEdge = -halfWidth;
 const rightEdge = field.width + halfWidth;
 
 function randomInteger(min: number, max: number, random: RandomSource) {
+  // A sample in [0, 1) selects one of max - min + 1 integer slots.
   return min + Math.floor(random() * (max - min + 1));
 }
 

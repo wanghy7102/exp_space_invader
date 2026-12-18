@@ -9,6 +9,8 @@ import { enemy as enemySize } from "../config/gameplay";
 import type { Bunker, Enemy, Point } from "../entities/combat";
 
 export function createBunkers(): Bunker[] {
+  // Divide the field into equal lanes and center one bunker in each lane.
+  // The mask's row and column indices become cell coordinates in logical pixels.
   const spacing = field.width / bunkerCount;
   return Array.from({ length: bunkerCount }, (_, index) => {
     const centerX = index * spacing + spacing / 2;
@@ -27,6 +29,8 @@ export function createBunkers(): Bunker[] {
 }
 
 function crossesCell(x: number, fromY: number, toY: number, cell: Point) {
+  // Test the full vertical path. A shot can cross a four-pixel cell in one tick.
+  // Each cell excludes its right and bottom edges so adjacent cells share no pixels.
   return (
     x >= cell.x &&
     x < cell.x + bunkerCellSize &&
@@ -57,6 +61,8 @@ export function hitBunker(
 }
 
 function overlapsEnemy(cell: Point, enemy: Enemy) {
+  // Enemy positions are centers and bunker cells use their top-left corners.
+  // Strict inequalities require overlap on both axes. Touching an edge leaves the cell intact.
   const halfWidth = enemySize.width / 2;
   const halfHeight = enemySize.height / 2;
   return (

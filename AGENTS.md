@@ -11,7 +11,7 @@ Read README.md, the owning spec and the relevant roadmap milestone. The owner ap
 ## Engineering standards for every implementation round
 
 - Write for the next maintainer. Start with the [module map](docs/architecture.md). Keep the game loop readable in execution order and give each module one clear responsibility. Prefer small focused functions and shallow control flow.
-- Name gameplay parameters and units, derive dependent bounds, and keep one source of truth. Use explicit domain types and descriptive names. Explain non-obvious ordering, timing and algorithms. Validate uncertain data at boundaries and avoid non-null assertions.
+- Name gameplay parameters and units, derive dependent bounds, and keep one source of truth. Use explicit domain types and descriptive names. Comment non-obvious calculations next to the code. Explain the units, coordinate conventions, boundary behavior or reason for the formula where they affect the result. Explain ordering and timing assumptions that a maintainer could easily break. Validate uncertain data at boundaries and avoid non-null assertions.
 - Keep the domain testable without a browser. Review dependencies before implementation, then review readability and obtain independent code review before delivery. Address findings and rerun checks. Investigate lint warnings rather than splitting functions solely to meet a limit.
 - Test observable behavior. For refactors, compare seeded outcomes and visual baselines. Report residual risks or unavailable checks.
 
