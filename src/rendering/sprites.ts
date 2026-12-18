@@ -66,6 +66,7 @@ const sprites: Record<SpriteName, Sprite> = {
   },
 };
 
+/** Paint the named pixel mask centered at the given playfield position. */
 export function drawSprite(
   graphics: Phaser.GameObjects.Graphics,
   name: SpriteName,

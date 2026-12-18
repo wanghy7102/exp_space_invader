@@ -12,6 +12,7 @@ const initialCount = formation.rows.length * formation.columns;
 const halfWidth = enemySize.width / 2;
 const halfHeight = enemySize.height / 2;
 
+/** Calculate the depth, speed, and firing-delay adjustments for a wave. */
 export function waveDifficulty(wave: number) {
   // Wave one uses the base settings. Each completed wave adds difficulty up to each cap.
   const cleared = wave - 1;
@@ -26,6 +27,7 @@ export function waveDifficulty(wave: number) {
   };
 }
 
+/** Lay out a fresh formation at the specified wave’s starting depth. */
 export function createFormation(wave: number): Enemy[] {
   const startY = formation.startY + waveDifficulty(wave).depth;
   return formation.rows.flatMap((type, row) =>
@@ -37,6 +39,7 @@ export function createFormation(wave: number): Enemy[] {
   );
 }
 
+/** Move the formation as a group and end the run if it reaches the defense line. */
 export function advanceFormation(run: Run) {
   // The wave bonus sets the starting pace. Defeated enemies speed up the formation within the wave.
   const kills = initialCount - run.enemies.length;
@@ -61,6 +64,7 @@ export function advanceFormation(run: Run) {
   }
 }
 
+/** Find the lowest surviving enemy in each occupied column. */
 function lowestSurvivors(enemies: Enemy[]) {
   // Column members share the same x coordinate because they move together.
   // Larger y is lower on screen. Keep one shooter per occupied column.
@@ -72,6 +76,7 @@ function lowestSurvivors(enemies: Enemy[]) {
   return Array.from(byColumn.values());
 }
 
+/** Choose an occupied column, fire from its lowest enemy, and schedule the next shot. */
 export function fireEnemyProjectile(run: Run, random: () => number) {
   const candidates = lowestSurvivors(run.enemies);
   const shooter = candidates[Math.floor(random() * candidates.length)];

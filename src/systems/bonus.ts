@@ -14,17 +14,20 @@ const halfHeight = bonusCraft.height / 2;
 const leftEdge = -halfWidth;
 const rightEdge = field.width + halfWidth;
 
+/** Sample uniformly from the inclusive integer range. */
 function randomInteger(min: number, max: number, random: RandomSource) {
   // A sample in [0, 1) selects one of max - min + 1 integer slots.
   return min + Math.floor(random() * (max - min + 1));
 }
 
+/** Set the earliest tick for the next bonus flight. */
 export function scheduleBonus(run: BonusFlight, random: RandomSource) {
   run.nextBonusTick =
     run.tick +
     randomInteger(bonusCraft.minDelayTicks, bonusCraft.maxDelayTicks, random);
 }
 
+/** Start the craft just outside a randomly chosen side of the field. */
 function launchBonus(random: RandomSource): BonusCraft {
   const direction = random() < rightwardFlightChance ? 1 : -1;
   return {
@@ -34,6 +37,7 @@ function launchBonus(random: RandomSource): BonusCraft {
   };
 }
 
+/** Spawn or move the craft and reschedule it once it exits the field. */
 export function advanceBonus(run: BonusFlight, random: RandomSource) {
   if (!run.bonus) {
     if (run.nextBonusTick <= 0) scheduleBonus(run, random);
@@ -48,6 +52,7 @@ export function advanceBonus(run: BonusFlight, random: RandomSource) {
   }
 }
 
+/** Consume a player shot that hits the craft, award points, and schedule another flight. */
 export function hitBonus(
   run: BonusScore,
   projectile: Projectile,

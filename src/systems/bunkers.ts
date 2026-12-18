@@ -8,6 +8,7 @@ import { field } from "../config/display";
 import { enemy as enemySize } from "../config/gameplay";
 import type { Bunker, Enemy, Point } from "../entities/combat";
 
+/** Build four intact bunker masks for the start of a wave. */
 export function createBunkers(): Bunker[] {
   // Divide the field into equal lanes and center one bunker in each lane.
   // The mask's row and column indices become cell coordinates in logical pixels.
@@ -28,6 +29,7 @@ export function createBunkers(): Bunker[] {
   });
 }
 
+/** Check whether a shot’s vertical path intersects one occupied cell. */
 function crossesCell(x: number, fromY: number, toY: number, cell: Point) {
   // Test the full vertical path. A shot can cross a four-pixel cell in one tick.
   // Each cell excludes its right and bottom edges so adjacent cells share no pixels.
@@ -39,6 +41,7 @@ function crossesCell(x: number, fromY: number, toY: number, cell: Point) {
   );
 }
 
+/** Remove the first occupied cell in the shot’s path and report whether it was absorbed. */
 export function hitBunker(
   bunkers: readonly Bunker[],
   x: number,
@@ -60,6 +63,7 @@ export function hitBunker(
   return true;
 }
 
+/** Check whether a cell occupies any area inside an enemy’s hitbox. */
 function overlapsEnemy(cell: Point, enemy: Enemy) {
   // Enemy positions are centers and bunker cells use their top-left corners.
   // Strict inequalities require overlap on both axes. Touching an edge leaves the cell intact.
@@ -73,6 +77,7 @@ function overlapsEnemy(cell: Point, enemy: Enemy) {
   );
 }
 
+/** Clear every bunker cell that overlaps a surviving enemy. */
 export function erodeBunkers(
   bunkers: readonly Bunker[],
   enemies: readonly Enemy[],

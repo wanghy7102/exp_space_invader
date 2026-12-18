@@ -23,6 +23,7 @@ const messages: Record<
   },
 };
 
+/** Find a required HUD element or fail with its selector. */
 export function requireElement(selector: string) {
   const element = document.querySelector<HTMLElement>(selector);
   if (!element) throw new Error("Missing game element: " + selector);
@@ -40,10 +41,12 @@ export class GameHud {
   private lives = requireElement("#lives");
   private wave = requireElement("#wave");
 
+  /** Connect the overlay button to its action and return a cleanup function. */
   bind(start: () => void) {
     this.button.addEventListener("click", start);
     return () => this.button.removeEventListener("click", start);
   }
+  /** Display the controls and status message appropriate to the current mode. */
   show(mode: Mode) {
     const message = messages[mode];
     this.panel.hidden = mode === "playing";
@@ -51,6 +54,7 @@ export class GameHud {
     this.button.textContent = message.button;
     this.status.textContent = message.status;
   }
+  /** Refresh the visible score, best, ships, wave, and target count. */
   update(run: Run, bestScore: number) {
     updateText(this.targets, run.enemies.length + " LEFT");
     updateText(this.score, String(run.score));
@@ -60,6 +64,7 @@ export class GameHud {
   }
 }
 
+/** Write to the DOM only when the displayed value changes. */
 function updateText(element: HTMLElement, text: string) {
   if (element.textContent !== text) element.textContent = text;
 }

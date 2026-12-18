@@ -21,8 +21,10 @@ export class KeyboardController {
   private held = new Set<string>();
   private firePressed = false;
 
+  /** Receive the session actions triggered by keyboard shortcuts. */
   constructor(private readonly actions: Actions) {}
 
+  /** Attach keyboard and focus listeners and return their cleanup function. */
   bind(target: Pick<Window, "addEventListener">) {
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
@@ -39,6 +41,7 @@ export class KeyboardController {
     };
   }
 
+  /** Translate a key press into a session action, a pending shot, or held movement. */
   private keyDown(event: KeyboardEvent) {
     const action = controls[event.code];
     if (!action) return;
@@ -57,11 +60,13 @@ export class KeyboardController {
     }
   }
 
+  /** Discard held movement and pending fire on a mode change or disconnect. */
   clear() {
     this.held.clear();
     this.firePressed = false;
   }
 
+  /** Sample movement and consume any pending fire press for the next simulation tick. */
   read(): PlayerInput {
     const directions = Array.from(this.held, (key) => controls[key]);
     const direction =

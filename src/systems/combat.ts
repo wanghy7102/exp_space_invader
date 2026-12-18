@@ -16,6 +16,7 @@ export type { Run } from "../entities/combat";
 
 const startingWave = 1;
 
+/** Initialize a new run with a full formation, intact cover, and a fresh score. */
 export function createRun(): Run {
   return {
     playerX: field.width / 2,
@@ -35,6 +36,7 @@ export function createRun(): Run {
   };
 }
 
+/** Reset the formation, cover, and shots while carrying the player’s run forward. */
 function beginNextWave(run: Run) {
   run.wave++;
   run.enemies = createFormation(run.wave);
@@ -49,12 +51,14 @@ function beginNextWave(run: Run) {
     waveDifficulty(run.wave).fireReduction;
 }
 
+/** Apply one tick of movement and keep the entire ship inside the field. */
 function movePlayer(run: Run, direction: number) {
   const halfWidth = player.width / 2;
   const targetX = run.playerX + direction * player.speedPerTick;
   run.playerX = Math.max(halfWidth, Math.min(field.width - halfWidth, targetX));
 }
 
+/** Apply one tick of input, movement, firing, and outcome checks in game order. */
 export function simulateTick(
   run: Run,
   input: PlayerInput,

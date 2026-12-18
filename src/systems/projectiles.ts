@@ -11,12 +11,13 @@ import { hitBonus } from "./bonus";
 import { hitBunker } from "./bunkers";
 import { awardEnemyKill } from "./scoring";
 
+/** Fire upward from the ship if the previous player shot is gone. */
 export function firePlayerProjectile(run: Run) {
   if (run.projectiles.some((shot) => shot.owner === "player")) return;
   run.projectiles.push({ x: run.playerX, y: defenseLineY, owner: "player" });
 }
 
-// Projectile centers count as hits on any edge of the target hitbox.
+/** Check whether a projectile’s center is inside the target hitbox, including its edges. */
 function hits(
   shot: Projectile,
   target: Point,
@@ -28,6 +29,7 @@ function hits(
   );
 }
 
+/** Remove and score the first enemy hit by the player shot. */
 function hitFormation(run: Run, shot: Projectile) {
   const index = run.enemies.findIndex((enemy) => hits(shot, enemy, enemySize));
   if (index === -1) return false;
@@ -36,6 +38,7 @@ function hitFormation(run: Run, shot: Projectile) {
   return true;
 }
 
+/** Absorb a shot that hits the player and deduct a life if the ship is vulnerable. */
 function hitPlayer(run: Run, shot: Projectile) {
   if (!hits(shot, { x: run.playerX, y: player.centerY }, player)) return false;
   // The deadline is exclusive. Protection also absorbs subsequent hits within the same tick.
@@ -46,6 +49,7 @@ function hitPlayer(run: Run, shot: Projectile) {
   return true;
 }
 
+/** Advance shots by one tick, resolve their impacts, and retain shots still in play. */
 export function advanceProjectiles(run: Run, random: RandomSource) {
   const survivors: Projectile[] = [];
   // Resolve player shots first so scoring in this tick can award a life before damage.

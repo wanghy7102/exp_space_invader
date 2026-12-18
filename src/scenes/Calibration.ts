@@ -16,6 +16,7 @@ const glyphs: Record<string, number[]> = {
   R: [30, 17, 17, 30, 20, 18, 17],
 };
 export class Calibration extends Phaser.Scene {
+  /** Render the deterministic calibration frame and signal when it is ready. */
   create() {
     const g = this.add.graphics();
     const stars = makeStars(seededRandom(42));
@@ -37,6 +38,7 @@ export class Calibration extends Phaser.Scene {
     });
   }
 }
+/** Draw a centered title word from five-bit glyph rows, with a drop shadow. */
 function title(
   g: Phaser.GameObjects.Graphics,
   word: string,
@@ -60,8 +62,8 @@ function title(
     );
   }
 }
+/** Draw the striped horizon behind the calibration ship. */
 function drawHorizon(g: Phaser.GameObjects.Graphics) {
-  // A stepped horizon behind the calibration craft.
   for (let i = 0; i < 40; i++) {
     const half = 4 * Math.round(Math.sqrt(400 - (i - 20) ** 2));
     g.fillStyle(i < 12 ? 0xffb358 : i < 24 ? 0xff637c : 0xe73298).fillRect(
@@ -72,6 +74,7 @@ function drawHorizon(g: Phaser.GameObjects.Graphics) {
     );
   }
 }
+/** Draw the calibration ship by mapping its pixel mask to palette colors. */
 function drawCraft(g: Phaser.GameObjects.Graphics) {
   const palette: Record<string, number> = {
     w: 0xdeffff,

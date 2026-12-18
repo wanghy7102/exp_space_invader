@@ -26,8 +26,10 @@ const projectileLayers = [
 
 export class GameRenderer {
   private readonly stars = makeStars(seededRandom(starfield.seed));
+  /** Use the scene’s graphics layer to draw the playfield. */
   constructor(private readonly graphics: Phaser.GameObjects.Graphics) {}
 
+  /** Redraw the playfield from the current simulation state. */
   render(run: Run) {
     this.graphics.clear();
     this.drawBackground(run.tick);
@@ -40,6 +42,7 @@ export class GameRenderer {
     for (const projectile of run.projectiles) this.drawProjectile(projectile);
   }
 
+  /** Draw the occupied cells of each bunker so damage leaves visible gaps. */
   private drawBunkers(bunkers: Run["bunkers"]) {
     this.graphics.fillStyle(bunkerColor);
     for (const bunker of bunkers) {
@@ -48,6 +51,7 @@ export class GameRenderer {
     }
   }
 
+  /** Draw the looping starfield and the formation’s defeat line. */
   private drawBackground(tick: number) {
     for (const { x, y, speed } of this.stars) {
       const offset = Math.floor((tick * speed) / starfield.ticksPerStep);
@@ -64,6 +68,7 @@ export class GameRenderer {
     }
   }
 
+  /** Draw a shot’s glow, body, and core using its owner’s color. */
   private drawProjectile({ x, y, owner }: Run["projectiles"][number]) {
     for (const { name, width, height, alpha } of projectileLayers) {
       const color = name === "core" ? 0xffffff : projectileColors[owner];
@@ -74,6 +79,7 @@ export class GameRenderer {
   }
 }
 
+/** Decide whether to draw the ship during normal play or its protection blink. */
 function shipVisible(run: Run) {
   if (run.status === "lost") return false;
   if (run.tick >= run.protectedUntilTick) return true;
