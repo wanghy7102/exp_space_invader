@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import type { EnemyType } from "../entities/combat";
 
 type Sprite = { color: number; rows: string[] };
-type SpriteName = EnemyType | "player";
+type SpriteName = EnemyType | "player" | "bonus";
 const pixelSize = 4;
 const highlight = 0xffffff;
 const canopy = 0x4862bb;
@@ -42,6 +42,16 @@ const sprites: Record<SpriteName, Sprite> = {
       "..#..#..",
     ],
   },
+  bonus: {
+    color: 0xff536e,
+    rows: [
+      "...####...",
+      "..######..",
+      ".##wwww##.",
+      "##########",
+      ".w.#..#.w.",
+    ],
+  },
   player: {
     color: 0x53ffc1,
     rows: [
@@ -56,6 +66,7 @@ const sprites: Record<SpriteName, Sprite> = {
   },
 };
 
+/** Paint the named pixel mask centered at the given playfield position. */
 export function drawSprite(
   graphics: Phaser.GameObjects.Graphics,
   name: SpriteName,

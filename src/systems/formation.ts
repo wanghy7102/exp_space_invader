@@ -4,6 +4,7 @@ import {
   formation,
   defenseLineY,
   fireTiming,
+  difficultyCaps,
 } from "../config/gameplay";
 import type { Enemy, Run } from "../entities/combat";
 
@@ -11,21 +12,44 @@ const initialCount = formation.rows.length * formation.columns;
 const halfWidth = enemySize.width / 2;
 const halfHeight = enemySize.height / 2;
 
-export function createFormation(): Enemy[] {
+/** Calculate the depth, speed, and firing-delay adjustments for a wave. */
+export function waveDifficulty(wave: number) {
+  // Wave one uses the base settings. Each completed wave adds difficulty up to each cap.
+  const cleared = wave - 1;
+  const { depth, speed, fire } = difficultyCaps;
+  return {
+    depth: Math.min(depth.maximumIncrease, cleared * depth.increasePerWave),
+    speed: Math.min(speed.maximumIncrease, cleared * speed.increasePerWave),
+    fireReduction: Math.min(
+      fire.maximumReduction,
+      cleared * fire.reductionPerWave,
+    ),
+  };
+}
+
+/** Lay out a fresh formation at the specified wave’s starting depth. */
+export function createFormation(wave: number): Enemy[] {
+  const startY = formation.startY + waveDifficulty(wave).depth;
   return formation.rows.flatMap((type, row) =>
     Array.from({ length: formation.columns }, (_, column) => ({
       type,
       x: formation.startX + column * formation.columnSpacing,
-      y: formation.startY + row * formation.rowSpacing,
+      y: startY + row * formation.rowSpacing,
     })),
   );
 }
 
+/** Move the formation as a group and end the run if it reaches the defense line. */
 export function advanceFormation(run: Run) {
+  // The wave bonus sets the starting pace. Defeated enemies speed up the formation within the wave.
   const kills = initialCount - run.enemies.length;
   const speed =
-    formation.initialSpeedPerTick + kills * formation.speedGainPerKill;
+    formation.initialSpeedPerTick +
+    waveDifficulty(run.wave).speed +
+    kills * formation.speedGainPerKill;
   const displacement = run.heading * speed;
+  // Compare the next center against bounds inset by half the hitbox width.
+  // This turns the formation before any surviving enemy would move offscreen.
   const atEdge = run.enemies.some(
     ({ x }) =>
       x + displacement < halfWidth ||
@@ -40,8 +64,10 @@ export function advanceFormation(run: Run) {
   }
 }
 
+/** Find the lowest surviving enemy in each occupied column. */
 function lowestSurvivors(enemies: Enemy[]) {
-  // Every survivor in a column receives the same horizontal displacement.
+  // Column members share the same x coordinate because they move together.
+  // Larger y is lower on screen. Keep one shooter per occupied column.
   const byColumn = new Map<number, Enemy>();
   for (const enemy of enemies) {
     const current = byColumn.get(enemy.x);
@@ -50,6 +76,7 @@ function lowestSurvivors(enemies: Enemy[]) {
   return Array.from(byColumn.values());
 }
 
+/** Choose an occupied column, fire from its lowest enemy, and schedule the next shot. */
 export function fireEnemyProjectile(run: Run, random: () => number) {
   const candidates = lowestSurvivors(run.enemies);
   const shooter = candidates[Math.floor(random() * candidates.length)];
@@ -61,7 +88,12 @@ export function fireEnemyProjectile(run: Run, random: () => number) {
     owner: "enemy",
   });
   const { minIntervalTicks, maxIntervalTicks } = fireTiming;
+  // Include both ends of the interval. The wave reduction shifts the whole range
+  // earlier while keeping the same amount of variation between shots.
   const intervalCount = maxIntervalTicks - minIntervalTicks + 1;
   run.nextEnemyFireTick =
-    run.tick + minIntervalTicks + Math.floor(random() * intervalCount);
+    run.tick +
+    minIntervalTicks -
+    waveDifficulty(run.wave).fireReduction +
+    Math.floor(random() * intervalCount);
 }

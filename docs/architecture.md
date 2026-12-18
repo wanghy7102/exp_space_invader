@@ -4,8 +4,10 @@ Start at [Arcade.create](../src/scenes/Arcade.ts). It connects the following com
 
 1. [KeyboardController](../src/input/KeyboardController.ts) tracks held movement keys. A shot is a single press consumed on the next simulation tick. Mode changes clear pending inputs.
 2. [GameSession](../src/game/GameSession.ts) handles pause, retry and fixed time steps. A display frame can produce zero or several ticks. The time cap bounds catch-up work after a stall.
-3. [simulateTick](../src/systems/combat.ts) moves the player and formation, checks the defense line, advances projectiles and resolves the outcome. A lethal hit wins a tie with the final kill. Enemy shots begin moving on the next tick.
-4. [GameRenderer](../src/rendering/GameRenderer.ts) draws the resulting state. [GameHud](../src/ui/GameHud.ts) updates the remaining count and mode messages.
+3. [simulateTick](../src/systems/combat.ts) moves the player and formation, checks the defense line, erodes cover, advances the bonus flight and resolves projectiles. A lethal hit takes priority over moving to the next wave. Enemy shots begin moving on the next tick.
+4. [GameRenderer](../src/rendering/GameRenderer.ts) draws the resulting state. [GameHud](../src/ui/GameHud.ts) updates score, personal best, lives, wave, remaining targets and mode messages.
+
+The scene records new personal bests through the [storage adapter](../src/storage/bestScore.ts). Combat stays independent of storage and Phaser.
 
 ## Where to change a rule
 

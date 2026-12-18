@@ -1,3 +1,4 @@
+import type { Run } from "../entities/combat";
 import type { Mode } from "../game/GameSession";
 
 const messages: Record<
@@ -15,18 +16,14 @@ const messages: Record<
     button: "Resume [P]",
     status: "Paused · Press P to resume",
   },
-  won: {
-    title: "Sector clear",
-    button: "Retry [Enter]",
-    status: "Victory · Formation cleared",
-  },
   lost: {
-    title: "Ship lost",
+    title: "Game over",
     button: "Retry [Enter]",
     status: "Lost · Press Enter to retry",
   },
 };
 
+/** Find a required HUD element or fail with its selector. */
 export function requireElement(selector: string) {
   const element = document.querySelector<HTMLElement>(selector);
   if (!element) throw new Error("Missing game element: " + selector);
@@ -39,11 +36,17 @@ export class GameHud {
   private button = requireElement("#screen button");
   private status = requireElement("footer");
   private targets = requireElement("#targets");
+  private score = requireElement("#score");
+  private best = requireElement("#best");
+  private lives = requireElement("#lives");
+  private wave = requireElement("#wave");
 
+  /** Connect the overlay button to its action and return a cleanup function. */
   bind(start: () => void) {
     this.button.addEventListener("click", start);
     return () => this.button.removeEventListener("click", start);
   }
+  /** Display the controls and status message appropriate to the current mode. */
   show(mode: Mode) {
     const message = messages[mode];
     this.panel.hidden = mode === "playing";
@@ -51,8 +54,17 @@ export class GameHud {
     this.button.textContent = message.button;
     this.status.textContent = message.status;
   }
-  updateTargets(remaining: number) {
-    const count = remaining + " LEFT";
-    if (this.targets.textContent !== count) this.targets.textContent = count;
+  /** Refresh the visible score, best, ships, wave, and target count. */
+  update(run: Run, bestScore: number) {
+    updateText(this.targets, run.enemies.length + " LEFT");
+    updateText(this.score, String(run.score));
+    updateText(this.best, String(bestScore));
+    updateText(this.lives, String(run.lives));
+    updateText(this.wave, String(run.wave));
   }
+}
+
+/** Write to the DOM only when the displayed value changes. */
+function updateText(element: HTMLElement, text: string) {
+  if (element.textContent !== text) element.textContent = text;
 }

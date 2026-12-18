@@ -40,14 +40,17 @@ section {
 }
 header {
   height: 10%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  row-gap: 1.2cqw;
   padding: 0 5%;
   background: #10122f;
   border-bottom: 2px solid #302c57;
 }
 h1 {
+  margin: 0;
+  text-align: left;
   font: 1000 5cqw/1 system-ui;
   letter-spacing: -0.18cqw;
   text-shadow: 0 3px #5229ac;
@@ -116,4 +119,26 @@ body.calibration nav {
 body.calibration footer {
   line-height: 16px;
   margin: 16px 0 0;
+}
+.stats {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  font-size: 2.7cqw;
+}
+
+.stats div {
+  display: flex;
+  justify-content: center;
+  gap: 1cqw;
+}
+
+.stats dt {
+  color: #a0a9d5;
+}
+
+.stats dd {
+  margin: 0;
+  color: #5cffff;
 }

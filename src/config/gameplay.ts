@@ -1,8 +1,9 @@
 import type { EnemyType } from "../entities/combat";
 
 // Distances are logical pixels. Movement uses fixed simulation ticks.
+const ticksPerSecond = 60;
 export const simulation = {
-  tickDurationMs: 1000 / 60,
+  tickDurationMs: 1000 / ticksPerSecond,
   maxFrameMs: 100,
 } as const;
 export const player = {
@@ -10,6 +11,8 @@ export const player = {
   width: 40,
   height: 28,
   speedPerTick: 4,
+  startingLives: 3,
+  respawnProtectionTicks: 2 * ticksPerSecond,
 } as const;
 export const defenseLineY = player.centerY - player.height / 2;
 export const enemy = { width: 32, height: 24 } as const;
@@ -39,4 +42,10 @@ export const fireTiming = {
 export const projectile = {
   playerSpeedPerTick: 10,
   enemySpeedPerTick: 4,
+} as const;
+
+export const difficultyCaps = {
+  depth: { increasePerWave: 12, maximumIncrease: 72 },
+  speed: { increasePerWave: 0.08, maximumIncrease: 0.64 },
+  fire: { reductionPerWave: 3, maximumReduction: 18 },
 } as const;
