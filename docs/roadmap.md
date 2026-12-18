@@ -1,6 +1,6 @@
 # Delivery roadmap
 
-Track implementation in GitHub Issues using the relevant acceptance criteria. M2 is tracked by [issue #3](https://github.com/wanghy7102/exp_space_invader/issues/3).
+Track implementation in GitHub Issues using the relevant acceptance criteria. [M2 issue #3](https://github.com/wanghy7102/exp_space_invader/issues/3) and [M3 issue #5](https://github.com/wanghy7102/exp_space_invader/issues/5) track the milestone criteria.
 
 ## M0 · Foundation
 

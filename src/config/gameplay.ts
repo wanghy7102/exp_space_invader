@@ -32,6 +32,7 @@ export const formation = {
   initialSpeedPerTick: 0.375,
   speedGainPerKill: 1 / 32,
   descentDistance: 18,
+  pixelsPerBeat: 18,
 } as const;
 
 export const fireTiming = {

@@ -1,3 +1,4 @@
+import type { EventSink } from "../entities/events";
 import { field } from "../config/display";
 import {
   enemy as enemySize,
@@ -40,7 +41,7 @@ export function createFormation(wave: number): Enemy[] {
 }
 
 /** Move the formation as a group and end the run if it reaches the defense line. */
-export function advanceFormation(run: Run) {
+export function advanceFormation(run: Run, emit?: EventSink) {
   // The wave bonus sets the starting pace. Defeated enemies speed up the formation within the wave.
   const kills = initialCount - run.enemies.length;
   const speed =
@@ -62,6 +63,20 @@ export function advanceFormation(run: Run) {
     else enemy.x += displacement;
     if (enemy.y + halfHeight >= defenseLineY) run.status = "lost";
   }
+  if (run.status === "playing") advanceFormationBeat(run, speed, emit);
+}
+
+/** Advance the soundtrack phase by the formation’s pace in pixels per tick. */
+function advanceFormationBeat(
+  run: Run,
+  speedPerTick: number,
+  emit?: EventSink,
+) {
+  // Count nominal travel at turns too so the beat keeps its tempo on descent.
+  run.formationBeatProgress += speedPerTick;
+  if (run.formationBeatProgress < formation.pixelsPerBeat) return;
+  run.formationBeatProgress -= formation.pixelsPerBeat;
+  emit?.({ type: "formation-step", tick: run.tick });
 }
 
 /** Find the lowest surviving enemy in each occupied column. */

@@ -4,8 +4,8 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 
 ## Implementation tasks
 
-- [ ] Create an original sprite atlas and bitmap HUD.
-- [ ] Add effects and responsive framing.
+- [x] Create an original sprite atlas and bitmap HUD.
+- [x] Add effects and responsive framing.
 
 ## Acceptance criteria
 

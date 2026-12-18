@@ -18,6 +18,7 @@ export interface Run {
   bonus: BonusCraft | null;
   nextBonusTick: number;
   heading: number;
+  formationBeatProgress: number;
   nextEnemyFireTick: number;
 }
 

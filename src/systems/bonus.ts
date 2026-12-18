@@ -1,3 +1,4 @@
+import type { EventSink } from "../entities/events";
 import { field } from "../config/display";
 import { bonusCraft } from "../config/scoring";
 import type { BonusCraft, Projectile, Run } from "../entities/combat";
@@ -57,6 +58,7 @@ export function hitBonus(
   run: BonusScore,
   projectile: Projectile,
   random: RandomSource,
+  emit?: EventSink,
 ): boolean {
   const craft = run.bonus;
   if (!craft || projectile.owner !== "player") return false;
@@ -67,10 +69,12 @@ export function hitBonus(
     return false;
   }
   run.bonus = null;
-  awardPoints(
+  const earnedLife = awardPoints(
     run,
     randomInteger(bonusCraft.minPoints, bonusCraft.maxPoints, random),
   );
   scheduleBonus(run, random);
+  emit?.({ type: "bonus-destroyed", x: craft.x, y: craft.y });
+  if (earnedLife) emit?.({ type: "extra-life", tick: run.tick });
   return true;
 }

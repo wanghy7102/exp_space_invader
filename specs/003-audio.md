@@ -4,7 +4,7 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 
 ## Implementation tasks
 
-- [ ] Build a Web Audio event adapter and a shared volume control.
+- [x] Build a Web Audio event adapter and a shared volume control.
 
 ## Acceptance criteria
 

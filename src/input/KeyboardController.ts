@@ -44,7 +44,7 @@ export class KeyboardController {
   /** Translate a key press into a session action, a pending shot, or held movement. */
   private keyDown(event: KeyboardEvent) {
     const action = controls[event.code];
-    if (!action) return;
+    if (!action || usesNativeControl(event)) return;
     event.preventDefault();
     if (event.repeat) return;
     switch (action) {
@@ -76,4 +76,16 @@ export class KeyboardController {
     this.firePressed = false;
     return { direction, fire };
   }
+}
+
+/** Preserve keyboard editing and activation on the presentation controls. */
+function usesNativeControl(event: KeyboardEvent) {
+  const target = event.target;
+  if (typeof HTMLElement === "undefined" || !(target instanceof HTMLElement))
+    return false;
+  if (target.closest("input, textarea, select, [contenteditable]")) return true;
+  return (
+    (event.code === "Space" || event.code === "Enter") &&
+    target.closest("button") !== null
+  );
 }

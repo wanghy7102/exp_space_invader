@@ -1,3 +1,4 @@
+import type { EventSink } from "../entities/events";
 import {
   bunkerCellSize,
   bunkerCount,
@@ -47,6 +48,7 @@ export function hitBunker(
   x: number,
   fromY: number,
   toY: number,
+  emit?: EventSink,
 ): boolean {
   let impact: { bunker: Bunker; index: number; y: number } | undefined;
   const goingDown = toY >= fromY;
@@ -59,7 +61,11 @@ export function hitBunker(
     });
   }
   if (!impact) return false;
-  impact.bunker.cells.splice(impact.index, 1);
+  const [cell] = impact.bunker.cells.splice(impact.index, 1);
+  if (cell) {
+    const halfCell = bunkerCellSize / 2;
+    emit?.({ type: "bunker-hit", x: cell.x + halfCell, y: cell.y + halfCell });
+  }
   return true;
 }
 
