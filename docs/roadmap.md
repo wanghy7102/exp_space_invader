@@ -5,13 +5,21 @@ Each bullet is a candidate GitHub Issue. Copy the relevant acceptance criteria i
 ## M0 · Foundation
 
 - Owner approved the specs, roles, decisions and initial defaults for playtesting.
-- Strict TypeScript, Phaser 3, Vite, lockfile, CI and deterministic calibration scene are in place. Hosted CI awaits the first push.
+- Strict TypeScript, Phaser 3, Vite, lockfile, CI and deterministic calibration scene are in place.
 
 ## M1 · v0.1.0 playable slice
 
 - Connect keyboard movement and manual fire to a visible ship and original placeholder targets.
 - Implement formation motion, return fire and collisions. Allow a simple restart after a hit or clearing the formation.
 - Playtest aiming and dodging. Record whether players can read incoming fire and recover from mistakes before expanding scope.
+
+Chromium playtest at 960 × 800 with keyboard and seed 500 confirmed a hit while moving left and firing. Staying centered costs the run on tick 142. The first incoming shot gives about 1.17 seconds to dodge. Enter retries immediately. Check player feedback on shot visibility and aiming before tuning M2.
+
+## M1.1 · Maintainability before M2
+
+- Keep the M1 gameplay and existing visual baselines. Separate input, session, simulation, rendering and HUD responsibilities.
+- Centralize gameplay tuning, document the game loop and enforce module boundaries.
+- Verify deterministic input, pause, listener cleanup and restart. Complete independent review before M2.
 
 ## M2 · v0.2.0 mechanics
 

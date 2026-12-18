@@ -1,0 +1,20 @@
+# Finding your way around a frame
+
+Start at [Arcade.create](../src/scenes/Arcade.ts). It connects the following components and removes their listeners when Phaser shuts down the scene.
+
+1. [KeyboardController](../src/input/KeyboardController.ts) tracks held movement keys. A shot is a single press consumed on the next simulation tick. Mode changes clear pending inputs.
+2. [GameSession](../src/game/GameSession.ts) handles pause, retry and fixed time steps. A display frame can produce zero or several ticks. The time cap bounds catch-up work after a stall.
+3. [simulateTick](../src/systems/combat.ts) moves the player and formation, checks the defense line, advances projectiles and resolves the outcome. A lethal hit wins a tie with the final kill. Enemy shots begin moving on the next tick.
+4. [GameRenderer](../src/rendering/GameRenderer.ts) draws the resulting state. [GameHud](../src/ui/GameHud.ts) updates the remaining count and mode messages.
+
+## Where to change a rule
+
+| Change                                                          | Start here                                                                           | Check                                                                              |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Adjust speed, row composition, hitbox dimensions or shot timing | [Gameplay configuration](../src/config/gameplay.ts)                                  | Speeds use pixels per tick. The defense line follows the top of the player hitbox. |
+| Change who can shoot                                            | [Formation](../src/systems/formation.ts)                                             | Preserve uniform selection among occupied columns.                                 |
+| Change collision behavior                                       | [Projectiles](../src/systems/projectiles.ts)                                         | Test contact at the exact edge and simultaneous hits.                              |
+| Add an enemy type                                               | [Domain types](../src/entities/combat.ts) and [sprites](../src/rendering/sprites.ts) | The sprite table must cover every type, including types absent from a wave.        |
+| Add a control scheme                                            | [PlayerInput](../src/entities/combat.ts)                                             | Sample once per tick and clear on focus loss.                                      |
+
+Keep browser APIs in adapters. The session injects randomness into combat. Starfield randomness uses an independent sequence so a visual change cannot change enemy fire.

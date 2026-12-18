@@ -1,5 +1,7 @@
+import { requireElement } from "../ui/GameHud";
 import Phaser from "phaser";
-import { advance, makeStars, seededRandom } from "../systems/stars";
+import { seededRandom } from "../utils/random";
+import { advance, makeStars } from "../systems/stars";
 
 const glyphs: Record<string, number[]> = {
   S: [31, 16, 16, 31, 1, 1, 31],
@@ -26,64 +28,76 @@ export class Calibration extends Phaser.Scene {
         speed,
       );
     }
-    function title(word: string, y: number, size: number, color: number) {
-      const start = 240 - ((word.length * 6 - 1) * size) / 2;
-      for (const offset of [6, 0]) {
-        Array.from(word).forEach((letter, i) =>
-          glyphs[letter]?.forEach((row, j) => {
-            for (let bit = 0; bit < 5; bit++)
-              if (row & (16 >> bit))
-                g.fillStyle(offset ? 0x502090 : color).fillRect(
-                  start + (6 * i + bit) * size,
-                  y + j * size + offset,
-                  size,
-                  size,
-                );
-          }),
-        );
-      }
-    }
-    title("SPACE", 94, 14, 0xf2faff);
-    title("INVADER", 218, 10, 0x59efef);
-    // A stepped horizon behind the calibration craft.
-    for (let i = 0; i < 40; i++) {
-      const half = 4 * Math.round(Math.sqrt(400 - (i - 20) ** 2));
-      g.fillStyle(i < 12 ? 0xffb358 : i < 24 ? 0xff637c : 0xe73298).fillRect(
-        240 - half,
-        356 + i * 4,
-        half * 2,
-        i < 18 ? 4 : 2,
-      );
-    }
-    const palette: Record<string, number> = {
-      w: 0xdeffff,
-      g: 0x54ffbd,
-      b: 0x275297,
-      d: 0x101630,
-      f: 0xffbd52,
-    };
-    const craft = [
-      ".......w.......",
-      "......wgw......",
-      "......wgw......",
-      ".....wgdgw.....",
-      "..w..wdbdw..w..",
-      "..gwwgdbdgwwg..",
-      ".wggggdddggggw.",
-      "wggbbgggggbbggw",
-      "gbbddbbgbbddbbg",
-      "b..gf..b..fg..b",
-      "...ff.....ff...",
-      "...f.......f...",
-    ];
-    craft.forEach((row, y) =>
-      Array.from(row).forEach((pixel, x) => {
-        const color = palette[pixel];
-        if (color) g.fillStyle(color).fillRect(180 + x * 8, 414 + y * 8, 8, 8);
-      }),
-    );
+    title(g, "SPACE", 94, 14, 0xf2faff);
+    title(g, "INVADER", 218, 10, 0x59efef);
+    drawHorizon(g);
+    drawCraft(g);
     this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
-      document.querySelector("footer")!.textContent = "M0 · SYSTEMS ONLINE";
+      requireElement("footer").textContent = "M0 · SYSTEMS ONLINE";
     });
   }
+}
+function title(
+  g: Phaser.GameObjects.Graphics,
+  word: string,
+  y: number,
+  size: number,
+  color: number,
+) {
+  const start = 240 - ((word.length * 6 - 1) * size) / 2;
+  for (const offset of [6, 0]) {
+    Array.from(word).forEach((letter, i) =>
+      glyphs[letter]?.forEach((row, j) => {
+        for (let bit = 0; bit < 5; bit++)
+          if (row & (16 >> bit))
+            g.fillStyle(offset ? 0x502090 : color).fillRect(
+              start + (6 * i + bit) * size,
+              y + j * size + offset,
+              size,
+              size,
+            );
+      }),
+    );
+  }
+}
+function drawHorizon(g: Phaser.GameObjects.Graphics) {
+  // A stepped horizon behind the calibration craft.
+  for (let i = 0; i < 40; i++) {
+    const half = 4 * Math.round(Math.sqrt(400 - (i - 20) ** 2));
+    g.fillStyle(i < 12 ? 0xffb358 : i < 24 ? 0xff637c : 0xe73298).fillRect(
+      240 - half,
+      356 + i * 4,
+      half * 2,
+      i < 18 ? 4 : 2,
+    );
+  }
+}
+function drawCraft(g: Phaser.GameObjects.Graphics) {
+  const palette: Record<string, number> = {
+    w: 0xdeffff,
+    g: 0x54ffbd,
+    b: 0x275297,
+    d: 0x101630,
+    f: 0xffbd52,
+  };
+  const craft = [
+    ".......w.......",
+    "......wgw......",
+    "......wgw......",
+    ".....wgdgw.....",
+    "..w..wdbdw..w..",
+    "..gwwgdbdgwwg..",
+    ".wggggdddggggw.",
+    "wggbbgggggbbggw",
+    "gbbddbbgbbddbbg",
+    "b..gf..b..fg..b",
+    "...ff.....ff...",
+    "...f.......f...",
+  ];
+  craft.forEach((row, y) =>
+    Array.from(row).forEach((pixel, x) => {
+      const color = palette[pixel];
+      if (color) g.fillStyle(color).fillRect(180 + x * 8, 414 + y * 8, 8, 8);
+    }),
+  );
 }

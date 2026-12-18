@@ -1,15 +1,11 @@
 import { field } from "../config/display";
-export function seededRandom(seed: number) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 2 ** 32;
-  };
-}
+const starCount = 120;
+const speedLevels = 3;
 export function makeStars(random: () => number) {
-  return Array.from({ length: 120 }, () => ({
+  return Array.from({ length: starCount }, () => ({
     x: Math.floor(random() * field.width),
     y: Math.floor(random() * field.height),
-    speed: 1 + Math.floor(random() * 3),
+    speed: 1 + Math.floor(random() * speedLevels),
   }));
 }
 export function advance(stars: ReturnType<typeof makeStars>, ticks: number) {

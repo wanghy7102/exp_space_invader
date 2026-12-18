@@ -2,7 +2,9 @@
 
 An original retro browser shooter built around destructible cover, manual fire and endless waves. Built with Phaser 3, strict TypeScript and Vite.
 
-**M0 · Foundation approved.** The calibration scene renders a fixed starfield and ship at tick 60. Playable controls and combat begin in [M1](docs/roadmap.md). See the [approved starting defaults](specs/000-product-requirements.md).
+**M1 · Playable keyboard prototype.** Clear 40 targets before the formation reaches the dashed line. One hit ends the run. Enemy fire is red, your shots are mint, and only one player shot can be active. The remaining targets move faster as their numbers drop.
+
+Press **Enter** to start or retry. Move with **← / →** or **A / D** and tap **Space** to shoot. Press **P** or **Escape** to pause and resume. Losing focus pauses the run. Touch controls are scheduled for M4.
 
 ## Local setup
 
@@ -14,7 +16,7 @@ npx playwright install chromium
 npm run dev
 ```
 
-Open the URL printed by Vite. The footer reads “M0 · SYSTEMS ONLINE” after Phaser renders.
+Open the URL printed by Vite. For a repeatable test, open `/?seed=500`. Stay still to take the first hit, then retry and dodge. The original rendering fixture remains at `/?calibration`.
 
 ## Verification
 
@@ -35,6 +37,8 @@ Review screenshot differences in test-results before updating an intentional vis
 - [Deployment and releases](specs/009-ci-cd.md)
 
 ## Engineering decisions
+
+Start with the [module map and tuning guide](docs/architecture.md) when reviewing or changing gameplay.
 
 - [Simulation boundary](docs/decisions/001-simulation.md)
 - [Static distribution](docs/decisions/002-distribution.md)

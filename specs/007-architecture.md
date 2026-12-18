@@ -4,7 +4,7 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 
 ## Implementation tasks
 
-- [ ] Scaffold modular TypeScript and wire the simulation to Phaser through adapters.
+- [x] Scaffold modular TypeScript and wire the simulation to Phaser through adapters.
 
 ## Acceptance criteria
 
