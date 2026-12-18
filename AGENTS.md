@@ -10,7 +10,7 @@ Read README.md, the owning spec and the relevant roadmap milestone. The owner ap
 
 ## Delivery
 
-- After each implementation round, run the applicable checks, commit the scoped changes locally and report the commit hash. Leave unrelated changes untouched.
+- After each implementation round, run the applicable checks, commit the scoped changes, push the working branch to origin, verify the remote commit and report the hash. Leave unrelated changes untouched.
 
 - Track work in GitHub Issues with milestone, spec link and acceptance criteria. Default to one issue per short-lived branch and draft PR against main. Use codex/42-player-movement or codex/57-fix-collision and Conventional Commits.
 - Test new mechanics. Run the applicable checks in specs/008-testing.md before handoff. Never weaken assertions or accept unexplained visual changes to pass CI. Report skipped checks and why.
