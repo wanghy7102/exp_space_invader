@@ -4,7 +4,7 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 
 ## Implementation tasks
 
-- [ ] Build formation and projectile simulation.
+- [x] Build formation and projectile simulation.
 - [ ] Add bunker masks, respawn and wave transitions.
 
 ## Acceptance criteria

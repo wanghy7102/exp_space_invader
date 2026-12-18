@@ -1,0 +1,119 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(#22243d 0.8px, transparent 1px) 0 0 / 6px 6px,
+    radial-gradient(ellipse at center, #202049, #070717 80%);
+  color: white;
+  font: bold 14px monospace;
+}
+main {
+  width: min(480px, 94vw, 68dvh);
+  container-type: inline-size;
+}
+#screen {
+  position: relative;
+  aspect-ratio: 3/4;
+  background: #080b21;
+  box-shadow:
+    0 0 0 2px #464679,
+    0 0 0 7px #0c0d26,
+    0 0 80px #5141b133;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+header,
+section {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  text-align: center;
+}
+header {
+  height: 10%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 5%;
+  background: #10122f;
+  border-bottom: 2px solid #302c57;
+}
+h1 {
+  font: 1000 5cqw/1 system-ui;
+  letter-spacing: -0.18cqw;
+  text-shadow: 0 3px #5229ac;
+}
+h1 span {
+  color: #5cffff;
+}
+b {
+  color: #bbc4ff;
+  font-size: 3cqw;
+  letter-spacing: 0.15cqw;
+}
+section {
+  top: 55%;
+  text-transform: uppercase;
+}
+strong {
+  display: block;
+  font-size: 5cqw;
+  letter-spacing: 0.5cqw;
+  margin-bottom: 3cqw;
+}
+button {
+  background: #65ffd2;
+  color: #0c1834;
+  font: 900 3.6cqw monospace;
+  text-transform: uppercase;
+  padding: 3cqw 6cqw;
+  border: none;
+  box-shadow: 0 5px #20858d;
+  cursor: pointer;
+  letter-spacing: 0.24cqw;
+}
+button:hover,
+button:focus-visible {
+  background: white;
+}
+footer {
+  text-align: center;
+  color: #babfe3;
+  margin: 4cqw 0 3cqw;
+  text-transform: uppercase;
+  letter-spacing: 0.3cqw;
+  font-size: 2.6cqw;
+}
+nav {
+  display: flex;
+  justify-content: space-evenly;
+  font-size: 3cqw;
+  color: #d4d6f7;
+}
+kbd {
+  display: inline-block;
+  background: #1a1d42;
+  color: white;
+  padding: 0.7cqw 1.4cqw;
+  box-shadow: 0 2px #454678;
+  margin-right: 0.5cqw;
+  border: 1px solid #44467f;
+  border-radius: 4px;
+}
+body.calibration header,
+body.calibration nav {
+  display: none;
+}
+body.calibration footer {
+  line-height: 16px;
+  margin: 16px 0 0;
+}

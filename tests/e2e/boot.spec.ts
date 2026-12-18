@@ -4,7 +4,7 @@ test("renders the production scene and fits a phone viewport", async ({
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
+  await page.goto("/?calibration");
   await expect(page.getByRole("status")).toHaveText("M0 · SYSTEMS ONLINE");
   const canvas = page.locator("canvas");
   await expect(canvas).toHaveAttribute("width", "480");

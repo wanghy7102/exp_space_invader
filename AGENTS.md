@@ -1,6 +1,6 @@
 # Working agreements
 
-Read README.md, the owning spec and the relevant roadmap milestone. The owner approved the foundation and M0. Confirm the next milestone scope before expanding beyond it.
+Read README.md, the owning spec and the relevant roadmap milestone. The owner approved the foundation through M1. Confirm the next milestone scope before expanding beyond it.
 
 ## Decisions and scope
 
