@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Space Invader · Systems check</title>
+    <style>
+      body {
+        margin: 0;
+        display: grid;
+        place-items: center;
+        min-height: 100dvh;
+        background: radial-gradient(ellipse at center, #182044, #040610 76%);
+        color: #afffea;
+        font: bold 12px monospace;
+        letter-spacing: 3px;
+      }
+      main {
+        width: min(480px, 94vw, 69dvh);
+        text-align: center;
+      }
+      #screen {
+        aspect-ratio: 3/4;
+        box-shadow:
+          0 0 0 1px #31406a,
+          0 0 60px #162258;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        image-rendering: pixelated;
+      }
+      footer {
+        margin-top: 2vh;
+        font-size: clamp(8px, 2vw, 12px);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div
+        id="screen"
+        role="img"
+        aria-label="Space Invader pixel art test scene"
+      ></div>
+      <footer role="status">M0 · INITIALIZING</footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,38 @@
+# Delivery roadmap
+
+Each bullet is a candidate GitHub Issue. Copy the relevant acceptance criteria into the feature form and assign the milestone. No issues have been published.
+
+## M0 · Foundation
+
+- Owner approved the specs, roles, decisions and initial defaults for playtesting.
+- Strict TypeScript, Phaser 3, Vite, lockfile, CI and deterministic calibration scene are in place. Hosted CI awaits the first push.
+
+## M1 · v0.1.0 playable slice
+
+- Connect keyboard movement and manual fire to a visible ship and original placeholder targets.
+- Implement formation motion, return fire and collisions. Allow a simple restart after a hit or clearing the formation.
+- Playtest aiming and dodging. Record whether players can read incoming fire and recover from mistakes before expanding scope.
+
+## M2 · v0.2.0 mechanics
+
+- Add terrain erosion and wave restoration.
+- Add scoring, bonus craft, extra life and defeat rules.
+- Tune endless waves and verify caps with seeded simulations.
+
+## M3 · v0.3.0 presentation
+
+- Replace placeholder art and add particles, stars and optional CRT effects.
+- Synchronize generated audio to simulation events.
+
+## M4 · v0.4.0 experience
+
+- Deliver navigation, instructions, pause and preferences.
+- Add local rankings and initials entry.
+- Verify responsive touch input and fullscreen.
+
+## M5 · Release
+
+- v0.5.0 · Balance late waves, check keyboard access and reduced effects, profile mobile performance and review visual baselines.
+- v1.0.0 · Verify both distribution paths, run the full acceptance loop and document release evidence.
+
+The release numbers describe scope. Once publication is enabled, main deploys to Pages and approved version tags produce ZIP releases.
