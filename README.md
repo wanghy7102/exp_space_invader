@@ -38,6 +38,8 @@ Review screenshot differences in test-results before updating an intentional vis
 
 ## Engineering decisions
 
+Start with the [module map and tuning guide](docs/architecture.md) when reviewing or changing gameplay.
+
 - [Simulation boundary](docs/decisions/001-simulation.md)
 - [Static distribution](docs/decisions/002-distribution.md)
 
