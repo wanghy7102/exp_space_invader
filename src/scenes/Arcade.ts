@@ -3,6 +3,7 @@ import { GameSession } from "../game/GameSession";
 import { KeyboardController } from "../input/KeyboardController";
 import { GameRenderer } from "../rendering/GameRenderer";
 import { GameHud } from "../ui/GameHud";
+import { createBestScoreStore } from "../storage/bestScore";
 import { seededRandom } from "../utils/random";
 
 function createSession() {
@@ -16,7 +17,9 @@ export class Arcade extends Phaser.Scene {
   create() {
     const session = createSession();
     const hud = new GameHud();
+    const bestScore = createBestScoreStore(() => window.localStorage);
     const renderer = new GameRenderer(this.add.graphics());
+    let best = bestScore.get();
     const start = () => session.startOrResume();
     const keyboard = new KeyboardController({
       start,
@@ -39,7 +42,8 @@ export class Arcade extends Phaser.Scene {
 
     function draw() {
       renderer.render(session.run);
-      hud.updateTargets(session.run.enemies.length);
+      if (session.run.score > best) best = bestScore.record(session.run.score);
+      hud.update(session.run, best);
     }
     function update(_time: number, deltaMs: number) {
       if (session.mode !== "playing") return;

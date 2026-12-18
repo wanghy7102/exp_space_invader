@@ -5,7 +5,7 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 ## Implementation tasks
 
 - [x] Build formation and projectile simulation.
-- [ ] Add bunker masks, respawn and wave transitions.
+- [x] Add bunker masks, respawn and wave transitions.
 
 ## Acceptance criteria
 
@@ -13,6 +13,14 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 - Both sides’ shots remove only impacted bunker pixels. A shot through an existing hole passes through. Descending enemies erase overlapping cover.
 - Start with three lives. A vulnerable hit costs one life. Protect a respawn for two seconds of active play. End immediately at zero lives or when the formation reaches the defense line, even during protection.
 - After the last kill remove stray shots, restore four bunkers and begin another wave. Increase speed, firing frequency and starting depth up to configurable safe caps. Continue indefinitely.
+
+## M2 tuning and collision order
+
+- Respawn at the current horizontal position and blink during protection. Pause freezes the protection timer.
+- A projectile removes the first occupied bunker cell crossed by its center. Enemy contact erases overlapping cells.
+- Wave clears carry score and lives forward. Rebuild cover, clear projectiles and reset the bonus flight.
+- Resolve player shots and the points they earn before incoming hits in the same tick. If the last life is lost on that tick, end the run even if the formation was cleared.
+- Difficulty increases are capped at 72 logical pixels of starting depth, 0.64 pixels per tick of additional speed and 18 ticks of reduced firing delay.
 
 ## Verification
 

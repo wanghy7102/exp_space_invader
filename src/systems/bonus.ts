@@ -1,0 +1,69 @@
+import { field } from "../config/display";
+import { bonusCraft } from "../config/scoring";
+import type { BonusCraft, Projectile, Run } from "../entities/combat";
+import type { RandomSource } from "../utils/random";
+import { awardPoints } from "./scoring";
+
+type BonusFlight = Pick<Run, "tick" | "bonus" | "nextBonusTick">;
+type BonusScore = BonusFlight & Pick<Run, "score" | "lives">;
+
+const rightwardFlightChance = 0.5;
+const halfWidth = bonusCraft.width / 2;
+const halfHeight = bonusCraft.height / 2;
+const leftEdge = -halfWidth;
+const rightEdge = field.width + halfWidth;
+
+function randomInteger(min: number, max: number, random: RandomSource) {
+  return min + Math.floor(random() * (max - min + 1));
+}
+
+export function scheduleBonus(run: BonusFlight, random: RandomSource) {
+  run.nextBonusTick =
+    run.tick +
+    randomInteger(bonusCraft.minDelayTicks, bonusCraft.maxDelayTicks, random);
+}
+
+function launchBonus(random: RandomSource): BonusCraft {
+  const direction = random() < rightwardFlightChance ? 1 : -1;
+  return {
+    x: direction === 1 ? leftEdge : rightEdge,
+    y: bonusCraft.centerY,
+    direction,
+  };
+}
+
+export function advanceBonus(run: BonusFlight, random: RandomSource) {
+  if (!run.bonus) {
+    if (run.nextBonusTick <= 0) scheduleBonus(run, random);
+    if (run.tick >= run.nextBonusTick) run.bonus = launchBonus(random);
+    return;
+  }
+
+  run.bonus.x += run.bonus.direction * bonusCraft.speedPerTick;
+  if (run.bonus.x <= leftEdge || run.bonus.x >= rightEdge) {
+    run.bonus = null;
+    scheduleBonus(run, random);
+  }
+}
+
+export function hitBonus(
+  run: BonusScore,
+  projectile: Projectile,
+  random: RandomSource,
+): boolean {
+  const craft = run.bonus;
+  if (!craft || projectile.owner !== "player") return false;
+  if (
+    Math.abs(projectile.x - craft.x) > halfWidth ||
+    Math.abs(projectile.y - craft.y) > halfHeight
+  ) {
+    return false;
+  }
+  run.bonus = null;
+  awardPoints(
+    run,
+    randomInteger(bonusCraft.minPoints, bonusCraft.maxPoints, random),
+  );
+  scheduleBonus(run, random);
+  return true;
+}

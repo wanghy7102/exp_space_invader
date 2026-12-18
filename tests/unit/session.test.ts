@@ -45,8 +45,14 @@ it("restarts seeded play without extra transitions or stale shots", () => {
   for (let retry = 0; retry < 2; retry++) {
     session.startOrResume();
     expect(session.run.projectiles).toHaveLength(0);
-    for (let frame = 0; frame < 150; frame++) session.advance(tickMs, idle);
-    expect(session.run.tick).toBe(142);
+    session.run.lives = 1;
+    session.run.projectiles.push({
+      owner: "enemy",
+      x: session.run.playerX,
+      y: 584,
+    });
+    session.advance(tickMs, idle);
+    expect(session.run.tick).toBe(1);
   }
   expect(modes).toEqual(["playing", "lost", "playing", "lost"]);
 });

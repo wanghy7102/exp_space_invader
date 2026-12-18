@@ -2,7 +2,7 @@
 
 An original retro browser shooter built around destructible cover, manual fire and endless waves. Built with Phaser 3, strict TypeScript and Vite.
 
-**M1 · Playable keyboard prototype.** Clear 40 targets before the formation reaches the dashed line. One hit ends the run. Enemy fire is red, your shots are mint, and only one player shot can be active. The remaining targets move faster as their numbers drop.
+**M2 · Endless waves.** Clear each formation before it reaches the dashed line. Four bunkers absorb shots from either side and are restored each wave. You start with three ships and get two seconds of protection after each respawn. A red bonus craft crosses the top of the field periodically. Reach 1,500 points for one extra ship.
 
 Press **Enter** to start or retry. Move with **← / →** or **A / D** and tap **Space** to shoot. Press **P** or **Escape** to pause and resume. Losing focus pauses the run. Touch controls are scheduled for M4.
 
@@ -16,7 +16,7 @@ npx playwright install chromium
 npm run dev
 ```
 
-Open the URL printed by Vite. For a repeatable test, open `/?seed=500`. Stay still to take the first hit, then retry and dodge. The original rendering fixture remains at `/?calibration`.
+Open the URL printed by Vite. For a repeatable test, open `/?seed=500`. Stay centered to see a ship lost and the game continue. Use the gaps between bunkers to aim and earn points. The original rendering fixture remains at `/?calibration`.
 
 ## Verification
 

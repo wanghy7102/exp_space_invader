@@ -1,6 +1,6 @@
 # Delivery roadmap
 
-Each bullet is a candidate GitHub Issue. Copy the relevant acceptance criteria into the feature form and assign the milestone. No issues have been published.
+Track implementation in GitHub Issues using the relevant acceptance criteria. M2 is tracked by [issue #3](https://github.com/wanghy7102/exp_space_invader/issues/3).
 
 ## M0 · Foundation
 

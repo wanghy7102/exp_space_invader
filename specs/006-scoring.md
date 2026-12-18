@@ -4,8 +4,9 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 
 ## Implementation tasks
 
-- [ ] Implement score events and bonus flight.
-- [ ] Persist best score and ranked entries.
+- [x] Implement score events and bonus flight.
+- [x] Persist the personal best.
+- [ ] Add ranked entries and initials in M4.
 
 ## Acceptance criteria
 

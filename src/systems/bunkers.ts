@@ -1,0 +1,79 @@
+import {
+  bunkerCellSize,
+  bunkerCount,
+  bunkerShape,
+  bunkerTopY,
+} from "../config/bunkers";
+import { field } from "../config/display";
+import { enemy as enemySize } from "../config/gameplay";
+import type { Bunker, Enemy, Point } from "../entities/combat";
+
+export function createBunkers(): Bunker[] {
+  const spacing = field.width / bunkerCount;
+  return Array.from({ length: bunkerCount }, (_, index) => {
+    const centerX = index * spacing + spacing / 2;
+    const cells = bunkerShape.flatMap((row, rowIndex) => {
+      const left = centerX - (row.length * bunkerCellSize) / 2;
+      return Array.from(row, (pixel, column) => ({
+        pixel,
+        x: left + column * bunkerCellSize,
+        y: bunkerTopY + rowIndex * bunkerCellSize,
+      }))
+        .filter(({ pixel }) => pixel === "#")
+        .map(({ x, y }) => ({ x, y }));
+    });
+    return { cells };
+  });
+}
+
+function crossesCell(x: number, fromY: number, toY: number, cell: Point) {
+  return (
+    x >= cell.x &&
+    x < cell.x + bunkerCellSize &&
+    Math.max(fromY, toY) >= cell.y &&
+    Math.min(fromY, toY) < cell.y + bunkerCellSize
+  );
+}
+
+export function hitBunker(
+  bunkers: readonly Bunker[],
+  x: number,
+  fromY: number,
+  toY: number,
+): boolean {
+  let impact: { bunker: Bunker; index: number; y: number } | undefined;
+  const goingDown = toY >= fromY;
+  for (const bunker of bunkers) {
+    bunker.cells.forEach((cell, index) => {
+      if (!crossesCell(x, fromY, toY, cell)) return;
+      // Prefer the first cell the shot crosses in its direction of travel.
+      if (!impact || (goingDown ? cell.y < impact.y : cell.y > impact.y))
+        impact = { bunker, index, y: cell.y };
+    });
+  }
+  if (!impact) return false;
+  impact.bunker.cells.splice(impact.index, 1);
+  return true;
+}
+
+function overlapsEnemy(cell: Point, enemy: Enemy) {
+  const halfWidth = enemySize.width / 2;
+  const halfHeight = enemySize.height / 2;
+  return (
+    cell.x < enemy.x + halfWidth &&
+    cell.x + bunkerCellSize > enemy.x - halfWidth &&
+    cell.y < enemy.y + halfHeight &&
+    cell.y + bunkerCellSize > enemy.y - halfHeight
+  );
+}
+
+export function erodeBunkers(
+  bunkers: readonly Bunker[],
+  enemies: readonly Enemy[],
+) {
+  for (const bunker of bunkers) {
+    bunker.cells = bunker.cells.filter(
+      (cell) => !enemies.some((enemy) => overlapsEnemy(cell, enemy)),
+    );
+  }
+}

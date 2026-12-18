@@ -4,6 +4,7 @@ import {
   formation,
   defenseLineY,
   fireTiming,
+  difficultyCaps,
 } from "../config/gameplay";
 import type { Enemy, Run } from "../entities/combat";
 
@@ -11,12 +12,26 @@ const initialCount = formation.rows.length * formation.columns;
 const halfWidth = enemySize.width / 2;
 const halfHeight = enemySize.height / 2;
 
-export function createFormation(): Enemy[] {
+export function waveDifficulty(wave: number) {
+  const cleared = wave - 1;
+  const { depth, speed, fire } = difficultyCaps;
+  return {
+    depth: Math.min(depth.maximumIncrease, cleared * depth.increasePerWave),
+    speed: Math.min(speed.maximumIncrease, cleared * speed.increasePerWave),
+    fireReduction: Math.min(
+      fire.maximumReduction,
+      cleared * fire.reductionPerWave,
+    ),
+  };
+}
+
+export function createFormation(wave: number): Enemy[] {
+  const startY = formation.startY + waveDifficulty(wave).depth;
   return formation.rows.flatMap((type, row) =>
     Array.from({ length: formation.columns }, (_, column) => ({
       type,
       x: formation.startX + column * formation.columnSpacing,
-      y: formation.startY + row * formation.rowSpacing,
+      y: startY + row * formation.rowSpacing,
     })),
   );
 }
@@ -24,7 +39,9 @@ export function createFormation(): Enemy[] {
 export function advanceFormation(run: Run) {
   const kills = initialCount - run.enemies.length;
   const speed =
-    formation.initialSpeedPerTick + kills * formation.speedGainPerKill;
+    formation.initialSpeedPerTick +
+    waveDifficulty(run.wave).speed +
+    kills * formation.speedGainPerKill;
   const displacement = run.heading * speed;
   const atEdge = run.enemies.some(
     ({ x }) =>
@@ -63,5 +80,8 @@ export function fireEnemyProjectile(run: Run, random: () => number) {
   const { minIntervalTicks, maxIntervalTicks } = fireTiming;
   const intervalCount = maxIntervalTicks - minIntervalTicks + 1;
   run.nextEnemyFireTick =
-    run.tick + minIntervalTicks + Math.floor(random() * intervalCount);
+    run.tick +
+    minIntervalTicks -
+    waveDifficulty(run.wave).fireReduction +
+    Math.floor(random() * intervalCount);
 }
