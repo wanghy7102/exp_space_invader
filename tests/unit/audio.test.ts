@@ -63,17 +63,20 @@ describe("GameAudio", () => {
   it("defers audio until a gesture and dispatches shots and bass cues", async () => {
     const { openContext, context, oscillators } = makeFakeContext();
     const audio = new GameAudio(openContext);
-    audio.setPlaying(true);
-    audio.play([{ type: "player-fired", x: 50, y: 400 }]);
+    audio.handleModeChange("playing");
+    audio.handleGameEvents([{ type: "player-fired", x: 50, y: 400 }], false);
     expect(openContext).not.toHaveBeenCalled();
 
     await audio.unlock();
     expect(context.resume).toHaveBeenCalledOnce();
-    audio.play([
-      { type: "player-fired", x: 50, y: 400 },
-      { type: "formation-step", tick: 8 },
-      { type: "formation-step", tick: 12 },
-    ]);
+    audio.handleGameEvents(
+      [
+        { type: "player-fired", x: 50, y: 400 },
+        { type: "formation-step", tick: 8 },
+        { type: "formation-step", tick: 12 },
+      ],
+      false,
+    );
     expect(oscillators[0]?.frequency.setValueAtTime).toHaveBeenCalledWith(
       780,
       0,
@@ -93,50 +96,61 @@ describe("GameAudio", () => {
     const { openContext, oscillators } = makeFakeContext();
     const audio = new GameAudio(openContext);
     await audio.unlock();
-    audio.setPlaying(true);
-    audio.setBonusActive(true);
-    audio.setBonusActive(true);
+    audio.handleModeChange("playing");
+    audio.handleGameEvents([], true);
+    audio.handleGameEvents([], true);
     expect(oscillators).toHaveLength(2);
 
-    audio.setPlaying(false);
+    audio.handleModeChange("paused");
     expect(oscillators[0]?.disconnect).toHaveBeenCalledOnce();
     expect(oscillators[1]?.disconnect).toHaveBeenCalledOnce();
-    audio.play([{ type: "formation-step", tick: 8 }]);
+    audio.handleGameEvents([{ type: "formation-step", tick: 8 }], true);
     expect(oscillators).toHaveLength(2);
 
-    audio.setPlaying(true);
+    audio.handleModeChange("playing");
     expect(oscillators).toHaveLength(4);
-    audio.reset();
+    audio.handleModeChange("lost");
+    audio.handleModeChange("playing");
     expect(oscillators[2]?.disconnect).toHaveBeenCalledOnce();
     expect(oscillators[3]?.disconnect).toHaveBeenCalledOnce();
 
-    audio.play([{ type: "extra-life", tick: 12 }]);
+    audio.handleGameEvents([{ type: "extra-life", tick: 12 }], false);
     expect(oscillators).toHaveLength(7);
     audio.setMuted(true);
     for (const voice of oscillators.slice(4)) {
       expect(voice.stop).toHaveBeenCalledTimes(2);
       expect(voice.disconnect).toHaveBeenCalledOnce();
     }
-    audio.play([{ type: "player-fired", x: 50, y: 400 }]);
+    audio.handleGameEvents([{ type: "player-fired", x: 50, y: 400 }], false);
     expect(oscillators).toHaveLength(7);
   });
 
-  it("lets the defeat melody finish and disposes the context on teardown", async () => {
+  it("lets the defeat melody ring until retry and restarts the bass", async () => {
     const { openContext, context, oscillators } = makeFakeContext();
     const audio = new GameAudio(openContext);
     await audio.unlock();
-    audio.setPlaying(true);
-    audio.setBonusActive(true);
-    audio.play([{ type: "game-over", tick: 10 }]);
+    audio.handleModeChange("playing");
+    audio.handleGameEvents([{ type: "formation-step", tick: 8 }], true);
+    audio.handleGameEvents([{ type: "game-over", tick: 10 }], true);
+    audio.handleModeChange("lost");
 
-    expect(oscillators).toHaveLength(5);
+    expect(oscillators).toHaveLength(6);
     expect(oscillators[0]?.disconnect).toHaveBeenCalledOnce();
-    expect(oscillators[2]?.disconnect).not.toHaveBeenCalled();
-    audio.play([{ type: "formation-step", tick: 11 }]);
-    expect(oscillators).toHaveLength(5);
+    expect(oscillators[3]?.disconnect).not.toHaveBeenCalled();
+    audio.handleGameEvents([{ type: "formation-step", tick: 11 }], false);
+    expect(oscillators).toHaveLength(6);
+
+    // A retry cancels the queued finale and starts from the first bass note again.
+    audio.handleModeChange("playing");
+    expect(oscillators[3]?.disconnect).toHaveBeenCalledOnce();
+    audio.handleGameEvents([{ type: "formation-step", tick: 1 }], false);
+    expect(oscillators[6]?.frequency.setValueAtTime).toHaveBeenCalledWith(
+      55,
+      0,
+    );
 
     audio.destroy();
-    expect(oscillators[2]?.disconnect).toHaveBeenCalledOnce();
+    expect(oscillators[6]?.disconnect).toHaveBeenCalledOnce();
     expect(context.close).toHaveBeenCalledOnce();
     await audio.unlock();
     expect(openContext).toHaveBeenCalledOnce();
@@ -155,6 +169,6 @@ describe("GameAudio", () => {
       throw new Error("Audio unavailable");
     });
     await expect(unavailable.unlock()).resolves.toBeUndefined();
-    expect(() => unavailable.setPlaying(true)).not.toThrow();
+    expect(() => unavailable.handleModeChange("playing")).not.toThrow();
   });
 });

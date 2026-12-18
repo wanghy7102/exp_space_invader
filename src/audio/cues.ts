@@ -9,42 +9,110 @@ export interface Note {
   delaySeconds: number;
 }
 
+type NoteRecipe = Omit<Note, "finalFrequencyHz" | "delaySeconds"> &
+  Partial<Pick<Note, "finalFrequencyHz" | "delaySeconds">>;
+
 export const formationNotesHz = [55, 65.41, 73.42, 65.41];
 
-/** Describe a note whose pitch can slide over its lifetime. */
-function note(
-  wave: OscillatorType,
-  frequencyHz: number,
-  finalFrequencyHz: number,
-  durationSeconds: number,
-  volume: number,
-  delaySeconds = 0,
-): Note {
+/** Hold pitch and start immediately unless the recipe specifies a slide or delay. */
+function note(recipe: NoteRecipe): Note {
   return {
-    wave,
-    frequencyHz,
-    finalFrequencyHz,
-    durationSeconds,
-    volume,
-    delaySeconds,
+    ...recipe,
+    finalFrequencyHz: recipe.finalFrequencyHz ?? recipe.frequencyHz,
+    delaySeconds: recipe.delaySeconds ?? 0,
   };
 }
 
 export const cues = {
-  "player-fired": [note("square", 780, 290, 0.075, 0.1)],
-  "enemy-destroyed": [note("sawtooth", 210, 60, 0.13, 0.1)],
-  "bunker-hit": [note("triangle", 320, 130, 0.07, 0.07)],
-  "bonus-destroyed": [note("sawtooth", 400, 105, 0.2, 0.11)],
-  "ship-hit": [note("sawtooth", 180, 45, 0.25, 0.12)],
+  "player-fired": [
+    note({
+      wave: "square",
+      frequencyHz: 780,
+      finalFrequencyHz: 290,
+      durationSeconds: 0.075,
+      volume: 0.1,
+    }),
+  ],
+  "enemy-destroyed": [
+    note({
+      wave: "sawtooth",
+      frequencyHz: 210,
+      finalFrequencyHz: 60,
+      durationSeconds: 0.13,
+      volume: 0.1,
+    }),
+  ],
+  "bunker-hit": [
+    note({
+      wave: "triangle",
+      frequencyHz: 320,
+      finalFrequencyHz: 130,
+      durationSeconds: 0.07,
+      volume: 0.07,
+    }),
+  ],
+  "bonus-destroyed": [
+    note({
+      wave: "sawtooth",
+      frequencyHz: 400,
+      finalFrequencyHz: 105,
+      durationSeconds: 0.2,
+      volume: 0.11,
+    }),
+  ],
+  "ship-hit": [
+    note({
+      wave: "sawtooth",
+      frequencyHz: 180,
+      finalFrequencyHz: 45,
+      durationSeconds: 0.25,
+      volume: 0.12,
+    }),
+  ],
   "extra-life": [
-    note("square", 523.25, 523.25, 0.085, 0.1),
-    note("square", 659.25, 659.25, 0.085, 0.1, 0.09),
-    note("triangle", 880, 880, 0.22, 0.16, 0.18),
+    note({
+      wave: "square",
+      frequencyHz: 523.25,
+      durationSeconds: 0.085,
+      volume: 0.1,
+    }),
+    note({
+      wave: "square",
+      frequencyHz: 659.25,
+      durationSeconds: 0.085,
+      volume: 0.1,
+      delaySeconds: 0.09,
+    }),
+    note({
+      wave: "triangle",
+      frequencyHz: 880,
+      durationSeconds: 0.22,
+      volume: 0.16,
+      delaySeconds: 0.18,
+    }),
   ],
   "game-over": [
-    note("triangle", 329.63, 329.63, 0.17, 0.17, 0.26),
-    note("triangle", 261.63, 261.63, 0.17, 0.17, 0.43),
-    note("triangle", 196, 196, 0.35, 0.17, 0.6),
+    note({
+      wave: "triangle",
+      frequencyHz: 329.63,
+      durationSeconds: 0.17,
+      volume: 0.17,
+      delaySeconds: 0.26,
+    }),
+    note({
+      wave: "triangle",
+      frequencyHz: 261.63,
+      durationSeconds: 0.17,
+      volume: 0.17,
+      delaySeconds: 0.43,
+    }),
+    note({
+      wave: "triangle",
+      frequencyHz: 196,
+      durationSeconds: 0.35,
+      volume: 0.17,
+      delaySeconds: 0.6,
+    }),
   ],
 } as const satisfies Record<
   Exclude<GameEvent["type"], "formation-step">,
@@ -53,5 +121,10 @@ export const cues = {
 
 /** Build a short bass note for one step of the marching formation. */
 export function formationNote(frequencyHz: number): Note {
-  return note("triangle", frequencyHz, frequencyHz, 0.11, 0.2);
+  return note({
+    wave: "triangle",
+    frequencyHz,
+    durationSeconds: 0.11,
+    volume: 0.2,
+  });
 }

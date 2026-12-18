@@ -1,4 +1,5 @@
 import type { GameEvent } from "../entities/events";
+import type { Mode } from "../game/GameSession";
 import { cues, formationNote, formationNotesHz } from "./cues";
 import { Synthesizer } from "./Synthesizer";
 
@@ -14,7 +15,7 @@ export class GameAudio {
   private context?: AudioContext;
   private synth?: Synthesizer;
   private muted = false;
-  private playing = false;
+  private mode: Mode = "ready";
   private bonusActive = false;
   private volume = defaultVolume;
   private beatIndex = 0;
@@ -36,25 +37,42 @@ export class GameAudio {
     }
   }
 
-  /** Route simulation events to one-shot cues and formation bass notes. */
-  play(events: readonly GameEvent[]) {
+  /** Play the tick’s cues and synchronize the hum with the bonus craft. */
+  handleGameEvents(events: readonly GameEvent[], bonusActive: boolean) {
+    this.bonusActive = bonusActive;
+    this.syncHum();
     for (const event of events) {
-      if (this.canPlay()) this.dispatch(event);
       if (event.type === "game-over") {
-        this.playing = false;
-        this.setBonusActive(false);
+        this.finishRun();
+      } else if (this.mode === "playing" && this.canPlay()) {
+        if (event.type === "formation-step") this.playBeat();
+        else this.playCue(event.type);
       }
     }
   }
 
-  /** Schedule one cue. The game-over melody may finish after active play ends. */
-  private dispatch(event: GameEvent) {
-    if (!this.playing && event.type !== "game-over") return;
-    if (event.type === "formation-step") {
-      this.playBeat();
-      return;
-    }
-    for (const note of cues[event.type]) this.synth?.play(note);
+  /** Apply a session transition while keeping the defeat melody audible. */
+  handleModeChange(mode: Mode) {
+    const previousMode = this.mode;
+    if (mode === previousMode) return;
+    this.mode = mode;
+
+    if (mode === "playing" && previousMode !== "paused") this.resetRun();
+    if (mode === "ready" || mode === "paused") this.synth?.stopAll();
+    if (mode === "lost") this.bonusActive = false;
+    this.syncHum();
+  }
+
+  /** Schedule the final melody once, then stop the hum and ongoing gameplay cues. */
+  private finishRun() {
+    if (this.mode === "lost") return;
+    if (this.canPlay()) this.playCue("game-over");
+    this.handleModeChange("lost");
+  }
+
+  /** Schedule each note in the named cue against the browser audio clock. */
+  private playCue(cue: keyof typeof cues) {
+    for (const note of cues[cue]) this.synth?.play(note);
   }
 
   /** Cycle through the bass pitches as the simulation emits formation steps. */
@@ -62,19 +80,6 @@ export class GameAudio {
     const frequencyHz = formationNotesHz[this.beatIndex] ?? bassFallbackHz;
     this.synth?.play(formationNote(frequencyHz));
     this.beatIndex = (this.beatIndex + 1) % formationNotesHz.length;
-  }
-
-  /** Track whether a bonus craft is present and reconcile the hum. */
-  setBonusActive(active: boolean) {
-    this.bonusActive = active;
-    this.syncHum();
-  }
-
-  /** Pause game audio and cancel queued tones until play resumes. */
-  setPlaying(playing: boolean) {
-    this.playing = playing;
-    if (!playing) this.synth?.stopAll();
-    this.syncHum();
   }
 
   /** Silence current voices when muted while retaining the chosen volume. */
@@ -92,7 +97,7 @@ export class GameAudio {
   }
 
   /** Clear sounds and formation phase before a new run. */
-  reset() {
+  private resetRun() {
     this.bonusActive = false;
     this.beatIndex = 0;
     this.synth?.stopAll();
@@ -117,6 +122,8 @@ export class GameAudio {
 
   /** Play the hum only when sound is on and a live run has an active craft. */
   private syncHum() {
-    this.synth?.setBonusHum(this.canPlay() && this.playing && this.bonusActive);
+    this.synth?.setBonusHum(
+      this.canPlay() && this.mode === "playing" && this.bonusActive,
+    );
   }
 }

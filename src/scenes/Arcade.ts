@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { GameAudio } from "../audio/GameAudio";
 import type { Run } from "../entities/combat";
-import { GameSession, type Mode } from "../game/GameSession";
+import { GameSession } from "../game/GameSession";
 import { KeyboardController } from "../input/KeyboardController";
 import { GameRenderer } from "../rendering/GameRenderer";
 import { bindPresentationControls } from "../ui/presentationControls";
@@ -22,7 +22,7 @@ export class Arcade extends Phaser.Scene {
   create() {
     const session = createSession();
     const hud = new GameHud();
-    const { renderer, start, syncAudioMode, dispose } = connectPresentation(
+    const { renderer, start, onAudioModeChange, dispose } = connectPresentation(
       this,
       session,
     );
@@ -36,7 +36,7 @@ export class Arcade extends Phaser.Scene {
 
     const disconnectInput = bindInput(keyboard, hud, start);
     session.onModeChange = (mode) => {
-      syncAudioMode(mode);
+      onAudioModeChange(mode);
       keyboard.clear();
       hud.show(mode);
     };
@@ -77,21 +77,14 @@ function connectPresentation(scene: Phaser.Scene, session: GameSession) {
   const start = () => {
     void audio.unlock();
     if (session.mode === "ready" || session.mode === "lost") {
-      audio.reset();
       renderer.resetEffects();
     }
     session.startOrResume();
   };
   session.onTick = (events) => {
     renderer.updateEffects(events);
-    audio.setBonusActive(session.run.bonus !== null);
-    audio.play(events);
+    audio.handleGameEvents(events, session.run.bonus !== null);
   };
-
-  /** Let the game-over event finish its last cue after active play ends. */
-  function syncAudioMode(mode: Mode) {
-    if (mode !== "lost") audio.setPlaying(mode === "playing");
-  }
 
   /** Remove presentation listeners and release the browser audio context. */
   function dispose() {
@@ -99,7 +92,12 @@ function connectPresentation(scene: Phaser.Scene, session: GameSession) {
     unbindPresentation();
     audio.destroy();
   }
-  return { renderer, start, syncAudioMode, dispose };
+  return {
+    renderer,
+    start,
+    onAudioModeChange: audio.handleModeChange.bind(audio),
+    dispose,
+  };
 }
 
 /** Connect input for the scene and release both listeners at shutdown. */
