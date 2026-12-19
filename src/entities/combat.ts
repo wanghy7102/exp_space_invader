@@ -1,3 +1,4 @@
+import type { BonusFlight } from "./BonusFlight";
 import type { Bunker } from "./Bunker";
 import type { EnemyFormation } from "./EnemyFormation";
 import type { Player } from "./Player";
@@ -16,8 +17,7 @@ export interface Run {
   wave: number;
   score: number;
   bunkers: Bunker[];
-  bonus: BonusCraft | null;
-  nextBonusTick: number;
+  bonusFlight: BonusFlight;
 }
 
 export type PlayerInput = { direction: number; fire: boolean };

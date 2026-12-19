@@ -1,22 +1,9 @@
-import { Player } from "../../src/entities/Player";
-import type { BonusCraft } from "../../src/entities/combat";
 import { expect, it } from "vitest";
 import { field } from "../../src/config/display";
 import { bonusCraft } from "../../src/config/scoring";
-import { advanceBonus, hitBonus } from "../../src/systems/bonus";
-
-/** Set up a bonus flight whose payout can earn an extra ship. */
-function createFlight() {
-  const ship = new Player();
-  ship.takeHit(0);
-  return {
-    score: 1490,
-    player: ship,
-    tick: 1,
-    bonus: null as BonusCraft | null,
-    nextBonusTick: 0,
-  };
-}
+import { BonusFlight } from "../../src/entities/BonusFlight";
+import { Player } from "../../src/entities/Player";
+import { hitBonus } from "../../src/systems/bonus";
 
 it.each([
   [0, 50],
@@ -24,62 +11,74 @@ it.each([
 ])(
   "awards sample %s its %i points once at the craft edge",
   (sample, points) => {
-    const run = createFlight();
-    run.bonus = { x: 240, y: bonusCraft.centerY, direction: 1 };
-    const shot = { owner: "player", x: 260, y: bonusCraft.centerY } as const;
-    expect(hitBonus(run, { ...shot, owner: "enemy" }, () => sample)).toBe(
-      false,
-    );
-    expect(hitBonus(run, shot, () => sample)).toBe(true);
-    expect(hitBonus(run, shot, () => sample)).toBe(false);
+    const bonusFlight = new BonusFlight();
+    const player = new Player();
+    player.takeHit(0);
+    bonusFlight.advance(1, () => 0);
+    const tick = bonusFlight.nextSpawnTick;
+    bonusFlight.advance(tick, () => 0);
+    const craft = bonusFlight.craft;
+    if (!craft) throw new Error("Expected a launched craft");
+    const run = { score: 1490, player, tick, bonusFlight };
+    const shot = {
+      owner: "player",
+      x: craft.x + bonusCraft.width / 2,
+      y: craft.y,
+    } as const;
+    const draws = [sample, 0];
+    /** Supply a payout sample followed by a separate launch-delay sample. */
+    function random() {
+      const next = draws.shift();
+      if (next === undefined) throw new Error("Unexpected random draw");
+      return next;
+    }
+    expect(hitBonus(run, { ...shot, owner: "enemy" }, random)).toBe(false);
+    expect(hitBonus(run, shot, random)).toBe(true);
+    expect(hitBonus(run, shot, random)).toBe(false);
     expect(run.score).toBe(1490 + points);
-    expect(run.player.lives).toBe(3);
-    expect(run.nextBonusTick).toBeGreaterThan(run.tick);
+    expect(player.lives).toBe(3);
+    expect(bonusFlight.nextSpawnTick).toBe(tick + bonusCraft.minDelayTicks);
+    expect(draws).toEqual([]);
   },
 );
 
-it("waits for the scheduled tick and awards nothing for an escape", () => {
-  const run = createFlight();
+it("waits for launch, crosses the field, and reschedules after escape", () => {
+  const flight = new BonusFlight();
+  /** Choose the minimum delay and travel from left to right. */
   const random = () => 0;
-  advanceBonus(run, random);
-  expect(run.nextBonusTick).toBe(run.tick + bonusCraft.minDelayTicks);
-  run.tick = run.nextBonusTick - 1;
-  advanceBonus(run, random);
-  expect(run.bonus).toBeNull();
-  run.tick++;
-  advanceBonus(run, random);
-  expect(run.bonus?.x).toBe(-bonusCraft.width / 2);
-  run.bonus = {
-    x: field.width + bonusCraft.width / 2 - 1,
-    y: bonusCraft.centerY,
-    direction: 1,
-  };
-  run.tick++;
-  advanceBonus(run, random);
-  expect(run.bonus).toBeNull();
-  expect(run.score).toBe(1490);
-  expect(run.nextBonusTick).toBe(run.tick + bonusCraft.minDelayTicks);
+  flight.advance(1, random);
+  const launch = 1 + bonusCraft.minDelayTicks;
+  expect(flight.nextSpawnTick).toBe(launch);
+  flight.advance(launch - 1, random);
+  expect(flight.craft).toBeNull();
+  flight.advance(launch, random);
+  expect(flight.craft?.x).toBe(-bonusCraft.width / 2);
+  const crossingTicks = Math.ceil(
+    (field.width + bonusCraft.width) / bonusCraft.speedPerTick,
+  );
+  for (let n = 1; n <= crossingTicks; n++) flight.advance(launch + n, random);
+  expect(flight.craft).toBeNull();
+  expect(flight.nextSpawnTick).toBe(
+    launch + crossingTicks + bonusCraft.minDelayTicks,
+  );
 });
 
 it("can cross from right to left and ignores a shot outside its hitbox", () => {
-  const run = createFlight();
-  run.nextBonusTick = run.tick;
+  const flight = new BonusFlight();
+  /** Choose the maximum delay and travel from right to left. */
   const random = () => 0.99999;
-
-  advanceBonus(run, random);
-  expect(run.bonus).toMatchObject({
-    x: field.width + bonusCraft.width / 2,
-    direction: -1,
-  });
-  run.tick++;
-  advanceBonus(run, random);
-  const shot = {
-    owner: "player",
-    x: field.width,
-    y: bonusCraft.centerY + bonusCraft.height / 2 + 1,
-  } as const;
-  expect(hitBonus(run, shot, random)).toBe(false);
-  expect(run.bonus?.x).toBe(
-    field.width + bonusCraft.width / 2 - bonusCraft.speedPerTick,
-  );
+  flight.advance(1, random);
+  expect(flight.nextSpawnTick).toBe(1 + bonusCraft.maxDelayTicks);
+  const launch = flight.nextSpawnTick;
+  flight.advance(launch, random);
+  const startX = field.width + bonusCraft.width / 2;
+  expect(flight.craft).toMatchObject({ x: startX, direction: -1 });
+  flight.advance(launch + 1, random);
+  expect(flight.craft?.x).toBe(startX - bonusCraft.speedPerTick);
+  expect(
+    flight.targetAt({
+      x: startX,
+      y: bonusCraft.centerY + bonusCraft.height / 2 + 1,
+    }),
+  ).toBeNull();
 });
