@@ -1,3 +1,4 @@
+import type { GameEvent } from "../../src/entities/events";
 import { Score } from "../../src/entities/Score";
 import { expect, it } from "vitest";
 import { field } from "../../src/config/display";
@@ -36,7 +37,17 @@ it.each([
       return next;
     }
     expect(hitBonus(run, { ...shot, owner: "enemy" }, random)).toBe(false);
-    expect(hitBonus(run, shot, random)).toBe(true);
+    const effects: GameEvent[] = [];
+    expect(
+      hitBonus(run, shot, random, (event) => {
+        expect(player.lives).toBe(3);
+        effects.push(event);
+      }),
+    ).toBe(true);
+    expect(effects).toEqual([
+      { type: "bonus-destroyed", x: craft.x, y: craft.y },
+      { type: "extra-life", tick },
+    ]);
     expect(hitBonus(run, shot, random)).toBe(false);
     expect(run.score.total).toBe(1490 + points);
     expect(player.lives).toBe(3);
@@ -79,9 +90,24 @@ it("can cross from right to left and ignores a shot outside its hitbox", () => {
   flight.advance(launch + 1, random);
   expect(flight.craft?.x).toBe(startX - bonusCraft.speedPerTick);
   expect(
-    flight.targetAt({
+    flight.destroyOnHit({
       x: startX,
       y: bonusCraft.centerY + bonusCraft.height / 2 + 1,
     }),
-  ).toBeNull();
+  ).toBeUndefined();
+});
+
+it("returns one destruction event with the craft center and clears the flight", () => {
+  const flight = new BonusFlight();
+  flight.advance(1, () => 0);
+  flight.advance(flight.nextSpawnTick, () => 0);
+  const craft = flight.craft;
+  if (!craft) throw new Error("Expected an active craft");
+  expect(flight.destroyOnHit(craft)).toEqual({
+    type: "bonus-destroyed",
+    x: craft.x,
+    y: craft.y,
+  });
+  expect(flight.craft).toBeNull();
+  expect(flight.destroyOnHit(craft)).toBeUndefined();
 });
