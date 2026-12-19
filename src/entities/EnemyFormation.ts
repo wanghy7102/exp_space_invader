@@ -1,3 +1,4 @@
+import type { Score } from "./Score";
 import type { EventSink } from "./events";
 import { field } from "../config/display";
 import {
@@ -61,10 +62,11 @@ export class EnemyFormation {
   #beatProgress = 0;
   #nextFireTick: number;
 
-  /** Create a formation at the start of a wave, copying any supplied enemies. */
+  /** Create a formation that records kills in the injected run score. */
   constructor(
     wave: number,
     startTick: number,
+    private readonly score: Score,
     enemies?: readonly Readonly<Enemy>[],
   ) {
     this.#difficulty = waveDifficulty(wave);
@@ -85,13 +87,15 @@ export class EnemyFormation {
     return this.#nextFireTick;
   }
 
-  /** Remove and return the first enemy matching the collision test. */
-  removeFirstHit(
+  /** Defeat and score the first matching enemy, reporting any extra life earned. */
+  defeatFirstHit(
     matches: (enemy: Readonly<Enemy>) => boolean,
-  ): Enemy | undefined {
+  ): { enemy: Enemy; earnedLife: boolean } | undefined {
     const index = this.#enemies.findIndex(matches);
     if (index < 0) return;
-    return this.#enemies.splice(index, 1)[0];
+    const [enemy] = this.#enemies.splice(index, 1);
+    if (!enemy) return;
+    return { enemy, earnedLife: this.score.recordKill(enemy.type) };
   }
 
   /** Move the formation and report whether it reached the defense line. */

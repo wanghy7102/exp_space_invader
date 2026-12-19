@@ -1,3 +1,4 @@
+import type { Score } from "./Score";
 import type { BonusFlight } from "./BonusFlight";
 import type { Bunker } from "./Bunker";
 import type { EnemyFormation } from "./EnemyFormation";
@@ -15,7 +16,7 @@ export interface Run {
   tick: number;
   status: "playing" | "lost";
   wave: number;
-  score: number;
+  readonly score: Score;
   bunkers: Bunker[];
   bonusFlight: BonusFlight;
 }

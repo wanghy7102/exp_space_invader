@@ -11,7 +11,7 @@ import {
 const idle = { direction: 0, fire: false };
 it("moves while firing and limits player shots and travel", () => {
   const run = createRun();
-  run.formation = new EnemyFormation(run.wave, 10000);
+  run.formation = new EnemyFormation(run.wave, 10000, run.score);
   for (const direction of [1, -1]) {
     for (let i = 0; i < 120; i++) {
       simulateTick(run, { direction, fire: true }, () => 0.5);
@@ -28,7 +28,12 @@ it("descends once on reversal and accelerates as enemies fall", () => {
   const corner = startingEnemies[7];
   if (!corner) throw new Error("Missing top right enemy");
   corner.x = 464;
-  run.formation = new EnemyFormation(run.wave, run.tick, startingEnemies);
+  run.formation = new EnemyFormation(
+    run.wave,
+    run.tick,
+    run.score,
+    startingEnemies,
+  );
   const edge = run.formation.enemies[7];
   if (!edge) throw new Error("Missing top right enemy");
   simulateTick(run, idle, () => 0);
@@ -38,7 +43,7 @@ it("descends once on reversal and accelerates as enemies fall", () => {
   const speed = 464 - edge.x;
   expect(speed).toBeGreaterThan(0);
   expect(edge.y).toBe(122);
-  while (run.formation.removeFirstHit((enemy) => enemy !== edge)) {
+  while (run.formation.defeatFirstHit((enemy) => enemy !== edge)) {
     // Leave only the edge enemy so the next tick uses a faster pace.
   }
   const x = edge.x;
@@ -47,7 +52,7 @@ it("descends once on reversal and accelerates as enemies fall", () => {
 });
 it("fires from the lowest survivor in a chosen column", () => {
   const run = createRun();
-  run.formation.removeFirstHit(
+  run.formation.defeatFirstHit(
     (enemy) => enemy === run.formation.enemies.at(-1),
   );
   for (let i = 0; i < 72; i++) simulateTick(run, idle, () => 0.99);
@@ -64,7 +69,7 @@ function enemyHit(run: ReturnType<typeof createRun>) {
 
 it("protects the respawn until exactly two seconds of active ticks have elapsed", () => {
   const run = createRun();
-  run.formation = new EnemyFormation(run.wave, 10000);
+  run.formation = new EnemyFormation(run.wave, 10000, run.score);
   enemyHit(run);
   enemyHit(run);
   simulateTick(run, idle, () => 0);
@@ -94,13 +99,13 @@ it("ends on the last hit, freezes, and resets cleanly", () => {
   expect(createRun()).toMatchObject({
     player: { lives: 3 },
     wave: 1,
-    score: 0,
+    score: { total: 0 },
     projectiles: [],
   });
 });
 it("ends on a defense line breach", () => {
   const run = createRun();
-  run.formation = new EnemyFormation(run.wave, run.tick, [
+  run.formation = new EnemyFormation(run.wave, run.tick, run.score, [
     { x: 464, y: 550, type: "fighter" },
   ]);
   run.player.takeHit(run.tick);
@@ -113,8 +118,8 @@ it("retains lives and points, clears shots and rebuilds shields on the next wave
   expect(hitBunker(run.bunkers, 60, 468, 476)).toBe(true);
   run.player.takeHit(run.tick);
   const ship = run.player;
-  run.score = 40;
-  run.formation = new EnemyFormation(run.wave, run.tick, [
+  run.score.add(40);
+  run.formation = new EnemyFormation(run.wave, run.tick, run.score, [
     { x: 240, y: 520, type: "scout" },
   ]);
   run.projectiles.push({ owner: "enemy", x: 200, y: 100 });
@@ -124,18 +129,20 @@ it("retains lives and points, clears shots and rebuilds shields on the next wave
   expect(run).toMatchObject({
     status: "playing",
     wave: 2,
-    score: 50,
+    score: { total: 50 },
     player: { lives: 2 },
     projectiles: [],
   });
   expect(run.player).toBe(ship);
   expect(run.player.isProtected(run.tick)).toBe(true);
   expect(run.formation.enemies).toEqual(
-    new EnemyFormation(2, run.tick).enemies,
+    new EnemyFormation(2, run.tick, run.score).enemies,
   );
   expect(run.bunkers.map((bunker) => bunker.cells)).toEqual(
     createBunkers().map((bunker) => bunker.cells),
   );
+  run.formation.defeatFirstHit((enemy) => enemy.type === "commander");
+  expect(run.score.total).toBe(80);
 });
 
 it("increases wave difficulty up to a playable cap", () => {
@@ -147,7 +154,7 @@ it("increases wave difficulty up to a playable cap", () => {
   expect(waveDifficulty(500)).toEqual(waveDifficulty(501));
   const run = createRun();
   run.wave = 500;
-  run.formation = new EnemyFormation(run.wave, run.tick);
+  run.formation = new EnemyFormation(run.wave, run.tick, run.score);
   run.tick = run.formation.nextFireTick - 1;
   simulateTick(run, idle, () => 0);
   expect(run.status).toBe("playing");
@@ -157,7 +164,7 @@ it("increases wave difficulty up to a playable cap", () => {
 it("resolves simultaneous final kill and player death as a loss", () => {
   const run = createRun();
   putPlayerOnLastLife(run);
-  run.formation = new EnemyFormation(run.wave, run.tick, [
+  run.formation = new EnemyFormation(run.wave, run.tick, run.score, [
     { type: "commander", x: 240, y: 104 },
   ]);
   run.projectiles = [
@@ -199,8 +206,8 @@ it.each([
 it("awards the threshold life before an incoming hit on the same tick", () => {
   const run = createRun();
   putPlayerOnLastLife(run);
-  run.score = 1490;
-  run.formation = new EnemyFormation(run.wave, run.tick, [
+  run.score.add(1490);
+  run.formation = new EnemyFormation(run.wave, run.tick, run.score, [
     { x: 240, y: 104, type: "scout" },
   ]);
   enemyHit(run);
@@ -209,7 +216,7 @@ it("awards the threshold life before an incoming hit on the same tick", () => {
   expect(run).toMatchObject({
     status: "playing",
     player: { lives: 1 },
-    score: 1500,
+    score: { total: 1500 },
     wave: 2,
   });
 });

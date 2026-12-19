@@ -10,7 +10,6 @@ import type { Point, Run, Projectile } from "../entities/combat";
 import type { RandomSource } from "../utils/random";
 import { hitBonus } from "./bonus";
 import { hitBunker } from "./bunkers";
-import { awardEnemyKill } from "./scoring";
 
 /** Fire upward from the ship if the previous player shot is gone. */
 export function firePlayerProjectile(run: Run, emit?: EventSink) {
@@ -34,12 +33,13 @@ function hits(
 
 /** Remove and score the first enemy hit by the player shot. */
 function hitFormation(run: Run, shot: Projectile, emit?: EventSink) {
-  const defeated = run.formation.removeFirstHit((enemy) =>
+  const defeated = run.formation.defeatFirstHit((enemy) =>
     hits(shot, enemy, enemySize),
   );
   if (!defeated) return false;
-  const earnedLife = awardEnemyKill(run, defeated.type);
-  emit?.({ type: "enemy-destroyed", x: defeated.x, y: defeated.y });
+  const { enemy, earnedLife } = defeated;
+  if (earnedLife) run.player.grantLife();
+  emit?.({ type: "enemy-destroyed", x: enemy.x, y: enemy.y });
   if (earnedLife) emit?.({ type: "extra-life", tick: run.tick });
   return true;
 }

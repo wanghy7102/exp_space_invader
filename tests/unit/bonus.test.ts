@@ -1,3 +1,4 @@
+import { Score } from "../../src/entities/Score";
 import { expect, it } from "vitest";
 import { field } from "../../src/config/display";
 import { bonusCraft } from "../../src/config/scoring";
@@ -19,7 +20,9 @@ it.each([
     bonusFlight.advance(tick, () => 0);
     const craft = bonusFlight.craft;
     if (!craft) throw new Error("Expected a launched craft");
-    const run = { score: 1490, player, tick, bonusFlight };
+    const score = new Score();
+    score.add(1490);
+    const run = { score, player, tick, bonusFlight };
     const shot = {
       owner: "player",
       x: craft.x + bonusCraft.width / 2,
@@ -35,7 +38,7 @@ it.each([
     expect(hitBonus(run, { ...shot, owner: "enemy" }, random)).toBe(false);
     expect(hitBonus(run, shot, random)).toBe(true);
     expect(hitBonus(run, shot, random)).toBe(false);
-    expect(run.score).toBe(1490 + points);
+    expect(run.score.total).toBe(1490 + points);
     expect(player.lives).toBe(3);
     expect(bonusFlight.nextSpawnTick).toBe(tick + bonusCraft.minDelayTicks);
     expect(draws).toEqual([]);

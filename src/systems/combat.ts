@@ -1,3 +1,4 @@
+import { Score } from "../entities/Score";
 import type { EventSink } from "../entities/events";
 import { Player } from "../entities/Player";
 import { EnemyFormation } from "../entities/EnemyFormation";
@@ -13,14 +14,15 @@ const startingWave = 1;
 
 /** Initialize a new run with a full formation, intact cover, and a fresh score. */
 export function createRun(): Run {
+  const score = new Score();
   return {
     player: new Player(),
-    formation: new EnemyFormation(startingWave, 0),
+    formation: new EnemyFormation(startingWave, 0, score),
     projectiles: [],
     tick: 0,
     status: "playing",
     wave: startingWave,
-    score: 0,
+    score,
     bunkers: createBunkers(),
     bonusFlight: new BonusFlight(),
   };
@@ -29,7 +31,7 @@ export function createRun(): Run {
 /** Reset the formation, cover, and shots while carrying the player’s run forward. */
 function beginNextWave(run: Run) {
   run.wave++;
-  run.formation = new EnemyFormation(run.wave, run.tick);
+  run.formation = new EnemyFormation(run.wave, run.tick, run.score);
   run.projectiles = [];
   run.bunkers = createBunkers();
   run.bonusFlight = new BonusFlight();

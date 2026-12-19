@@ -2,7 +2,6 @@ import type { EventSink } from "../entities/events";
 import { bonusCraft } from "../config/scoring";
 import type { Projectile, Run } from "../entities/combat";
 import { randomInteger, type RandomSource } from "../utils/random";
-import { awardPoints } from "./scoring";
 
 type BonusScore = Pick<Run, "tick" | "bonusFlight" | "score" | "player">;
 
@@ -23,7 +22,8 @@ export function hitBonus(
     bonusCraft.maxPoints,
     random,
   );
-  const earnedLife = awardPoints(run, points);
+  const earnedLife = run.score.add(points);
+  if (earnedLife) run.player.grantLife();
   run.bonusFlight.destroy(run.tick, random);
   emit?.({ type: "bonus-destroyed", x: craft.x, y: craft.y });
   if (earnedLife) emit?.({ type: "extra-life", tick: run.tick });

@@ -1,23 +1,31 @@
-import { Player } from "../../src/entities/Player";
 import { expect, it } from "vitest";
-import { awardEnemyKill, awardPoints } from "../../src/systems/scoring";
+import { EnemyFormation } from "../../src/entities/EnemyFormation";
+import { Score } from "../../src/entities/Score";
 
 it.each([
   ["commander", 30],
   ["fighter", 20],
   ["scout", 10],
-] as const)("awards %s kills %i points", (type, points) => {
-  const run = { score: 0, player: new Player() };
-  awardEnemyKill(run, type);
-  expect(run.score).toBe(points);
+] as const)("records a %s defeat in the injected score", (type, points) => {
+  const score = new Score();
+  const formation = new EnemyFormation(1, 0, score, [{ type, x: 100, y: 100 }]);
+  expect(formation.defeatFirstHit(() => false)).toBeUndefined();
+  expect(score.total).toBe(0);
+  expect(formation.defeatFirstHit(() => true)).toMatchObject({
+    enemy: { type },
+    earnedLife: false,
+  });
+  expect(formation.defeatFirstHit(() => true)).toBeUndefined();
+  expect(score.total).toBe(points);
 });
 
-it.each([10, 300])("awards the threshold life once for %i points", (points) => {
-  const run = { score: 1490, player: new Player() };
-  run.player.takeHit(0);
-  awardPoints(run, points);
-  expect(run.score).toBe(1490 + points);
-  expect(run.player.lives).toBe(3);
-  awardEnemyKill(run, "commander");
-  expect(run.player.lives).toBe(3);
-});
+it.each([10, 300])(
+  "reports the threshold crossing once for %i points",
+  (points) => {
+    const score = new Score();
+    expect(score.add(1490)).toBe(false);
+    expect(score.add(points)).toBe(true);
+    expect(score.total).toBe(1490 + points);
+    expect(score.recordKill("commander")).toBe(false);
+  },
+);
