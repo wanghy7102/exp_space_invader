@@ -1,125 +1,99 @@
 import Phaser from "phaser";
 import { GameAudio } from "../audio/GameAudio";
-import type { Run } from "../entities/combat";
+import { simulation } from "../config/gameplay";
+import { combineUnsubscribes, EventLoop } from "../events/EventLoop";
+import type { GameEventMap } from "../events/types";
+import { createWorld } from "../game/createWorld";
 import { GameSession } from "../game/GameSession";
 import { KeyboardController } from "../input/KeyboardController";
 import { GameRenderer } from "../rendering/GameRenderer";
-import { bindPresentationControls } from "../ui/presentationControls";
+import { PixelBursts } from "../rendering/PixelBursts";
+import { connectBestScore } from "../storage/bestScore";
 import { GameHud } from "../ui/GameHud";
-import { createBestScoreStore } from "../storage/bestScore";
+import { bindPresentationControls } from "../ui/presentationControls";
 import { seededRandom } from "../utils/random";
 
 /** Create a session with repeatable randomness when a seed is provided in the URL. */
-function createSession() {
+function createSession(loop: EventLoop<GameEventMap>) {
   const seed = new URLSearchParams(location.search).get("seed");
-  return new GameSession(() =>
-    seed === null ? Math.random : seededRandom(Number(seed)),
+  return new GameSession(
+    () => (seed === null ? Math.random : seededRandom(Number(seed))),
+    loop,
   );
 }
 
-export class Arcade extends Phaser.Scene {
-  /** Wire the playable scene to its input, session, renderer, and HUD. */
-  create() {
-    const session = createSession();
-    const hud = new GameHud();
-    const { renderer, start, onAudioModeChange, dispose } = connectPresentation(
-      this,
-      session,
-    );
-    const updateHud = createHudUpdater(hud);
-    const keyboard = new KeyboardController({
-      start,
-      pause: () => session.pause(),
-      togglePause: () =>
-        session.mode === "paused" ? start() : session.pause(),
-    });
-
-    const disconnectInput = bindInput(keyboard, hud, start);
-    session.onModeChange = (mode) => {
-      onAudioModeChange(mode);
-      keyboard.clear();
-      hud.show(mode);
-    };
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      disconnectInput();
-      dispose();
-      this.events.off(Phaser.Scenes.Events.UPDATE, update);
-    });
-
-    /** Render the current run and record a new best before refreshing the HUD. */
-    function draw() {
-      renderer.render(session.run);
-      updateHud(session.run);
-    }
-    /** Advance active play for the elapsed frame time and redraw the result. */
-    function update(_time: number, deltaMs: number) {
-      if (session.mode === "playing") {
-        session.advance(deltaMs, () => keyboard.read());
-        draw();
-      } else if (session.mode === "lost" && renderer.finishEffects(deltaMs))
-        draw();
-    }
-    this.events.on(Phaser.Scenes.Events.UPDATE, update);
-    session.onModeChange(session.mode);
-    draw();
-  }
-}
-
-/** Route deterministic tick events to particles and audio owned by this scene. */
-function connectPresentation(scene: Phaser.Scene, session: GameSession) {
-  const reducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
-  const renderer = new GameRenderer(scene.add.graphics(), reducedMotion);
+/** Connect input, HUD, storage, audio, particles, and renderer to the scene loop. */
+function connectAdapters(
+  scene: Phaser.Scene,
+  loop: EventLoop<GameEventMap>,
+  session: GameSession,
+  reducedMotion: boolean,
+) {
+  const hud = new GameHud();
   const audio = new GameAudio();
-  const unbindPresentation = bindPresentationControls(audio, reducedMotion);
-  /** Start a fresh run or resume the current one through the same action. */
+  const renderer = new GameRenderer(scene.add.graphics());
+  const bursts = new PixelBursts();
   const start = () => {
     void audio.unlock();
-    if (session.mode === "ready" || session.mode === "lost") {
-      renderer.resetEffects();
-    }
     session.startOrResume();
   };
-  session.onTick = (events) => {
-    renderer.updateEffects(events);
-    audio.handleGameEvents(events, session.run.bonusFlight.craft !== null);
-  };
-
-  /** Remove presentation listeners and release the browser audio context. */
-  function dispose() {
-    session.onTick = undefined;
-    unbindPresentation();
-    audio.destroy();
-  }
-  return {
-    renderer,
+  const keyboard = new KeyboardController({
     start,
-    onAudioModeChange: audio.handleModeChange.bind(audio),
-    dispose,
-  };
+    pause: () => session.pause(),
+    togglePause: () => (session.mode === "paused" ? start() : session.pause()),
+  });
+  const disconnect = combineUnsubscribes([
+    keyboard.bind(window),
+    hud.bind(start),
+    bindPresentationControls(audio, reducedMotion),
+    hud.connect(loop),
+    connectBestScore(loop, () => window.localStorage),
+    audio.connect(loop),
+    bursts.connect(loop, reducedMotion),
+    renderer.connect(loop),
+    loop.on("mode-changed", () => keyboard.clear()),
+    () => audio.destroy(),
+  ]);
+  return { keyboard, disconnect };
 }
 
-/** Connect input for the scene and release both listeners at shutdown. */
-function bindInput(
-  keyboard: KeyboardController,
-  hud: GameHud,
-  start: () => void,
-) {
-  const unbindKeyboard = keyboard.bind(window);
-  const unbindButton = hud.bind(start);
-  return () => {
-    unbindKeyboard();
-    unbindButton();
-  };
-}
+export class Arcade extends Phaser.Scene {
+  /** Wire the playable scene to the shared event loop and release everything on shutdown. */
+  create() {
+    const loop = new EventLoop<GameEventMap>();
+    const world = createWorld(loop);
+    const session = createSession(loop);
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const { keyboard, disconnect } = connectAdapters(
+      this,
+      loop,
+      session,
+      reducedMotion,
+    );
 
-/** Update the HUD while reading and writing browser storage only when needed. */
-function createHudUpdater(hud: GameHud) {
-  const bestScore = createBestScoreStore(() => window.localStorage);
-  let best = bestScore.get();
-  return (run: Run) => {
-    if (run.score.total > best) best = bestScore.record(run.score.total);
-    hud.update(run, best);
-  };
+    /** Advance active play or fade remaining bursts, then emit a render request. */
+    const update = (_time: number, deltaMs: number) => {
+      if (session.mode === "playing") {
+        session.advance(deltaMs, () => keyboard.read());
+        loop.emit({ type: "render-requested", reducedMotion });
+      } else if (session.mode === "lost") {
+        loop.emit({
+          type: "effects-age",
+          ticks: deltaMs / simulation.tickDurationMs,
+          reducedMotion,
+        });
+      }
+    };
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      disconnect();
+      session.dispose();
+      world.dispose();
+      this.events.off(Phaser.Scenes.Events.UPDATE, update);
+    });
+    this.events.on(Phaser.Scenes.Events.UPDATE, update);
+    session.boot();
+    loop.emit({ type: "render-requested", reducedMotion });
+  }
 }

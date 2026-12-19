@@ -1,12 +1,17 @@
 import type Phaser from "phaser";
-import { field } from "../config/display";
 import { bunkerCellSize } from "../config/bunkers";
-import { defenseLineY, simulation } from "../config/gameplay";
-import type { GameEvent } from "../entities/events";
-import { PixelBursts } from "./PixelBursts";
-import type { Run } from "../systems/combat";
+import { field } from "../config/display";
+import { defenseLineY } from "../config/gameplay";
+import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
+import type {
+  GameEventLoop,
+  Point,
+  ShotOwner,
+  SparkView,
+  SpriteName,
+} from "../events/types";
+import { makeStars } from "../rendering/stars";
 import { seededRandom } from "../utils/random";
-import { makeStars } from "../systems/stars";
 import { drawSprite } from "./sprites";
 
 const starfield = {
@@ -20,7 +25,7 @@ const dash = { inset: 4, spacing: 12, width: 6, height: 2, color: 0x314169 };
 const bunkerColor = 0x278d6e;
 const bunkerRim = 0x5bd7a5;
 const bunkerRimHeight = 1;
-const protectionBlinkTicks = 6;
+const particleSize = 3;
 const projectileColors = { player: 0x60ffcf, enemy: 0xff4459 };
 const projectileLayers = [
   { name: "glow", width: 8, height: 20, alpha: 0.28 },
@@ -28,59 +33,91 @@ const projectileLayers = [
   { name: "core", width: 2, height: 8, alpha: 1 },
 ] as const;
 
+type SpriteCommand = {
+  name: SpriteName;
+  x: number;
+  y: number;
+  tick: number;
+};
+type ProjectileCommand = { x: number; y: number; owner: ShotOwner };
+
+/** Render frame draw events in fixed M3 layer order onto Phaser graphics. */
 export class GameRenderer {
   private readonly stars = makeStars(seededRandom(starfield.seed));
-  private readonly bursts = new PixelBursts();
+  private enemies: SpriteCommand[] = [];
+  private bonus: SpriteCommand[] = [];
+  private player: SpriteCommand[] = [];
+  private bunkers: (readonly Readonly<Point>[])[] = [];
+  private projectiles: ProjectileCommand[] = [];
+  private particles: readonly SparkView[] = [];
 
-  /** Use the scene’s graphics layer to draw the playfield. */
-  constructor(
-    private readonly graphics: Phaser.GameObjects.Graphics,
-    private readonly reducedMotion = false,
-  ) {}
+  /** Use the scene's graphics layer to draw incoming draw events. */
+  constructor(private readonly graphics: Phaser.GameObjects.Graphics) {}
 
-  /** Process the visual events of one simulation tick. */
-  updateEffects(events: readonly GameEvent[]) {
-    if (!this.reducedMotion) this.bursts.update(events);
+  /** Register rendering handlers onto the shared event loop. */
+  connect(loop: GameEventLoop): Unsubscribe {
+    return combineUnsubscribes([
+      loop.on("render:begin", ({ tick, reducedMotion }) => {
+        this.resetBuckets();
+        this.graphics.clear();
+        this.drawBackground(reducedMotion ? 0 : tick);
+      }),
+      loop.on("draw-sprite", ({ layer, name, x, y, tick }) => {
+        const bucket =
+          layer === "enemy"
+            ? this.enemies
+            : layer === "bonus"
+              ? this.bonus
+              : this.player;
+        bucket.push({ name, x, y, tick });
+      }),
+      loop.on("draw-bunker-cells", ({ cells }) => {
+        this.bunkers.push(cells);
+      }),
+      loop.on("draw-projectile", (projectile) => {
+        this.projectiles.push(projectile);
+      }),
+      loop.on("draw-particles", ({ sparks }) => {
+        this.particles = sparks;
+      }),
+      loop.on("render:end", () => this.flush()),
+    ]);
   }
 
-  /** Let the final burst finish after the simulation has stopped. */
-  finishEffects(deltaMs: number) {
-    // Convert render time to the same tick units used by active-play particles.
-    return this.bursts.ageBy(deltaMs / simulation.tickDurationMs);
+  /** Clear per-frame draw buckets before collecting entity draw events. */
+  private resetBuckets(): void {
+    this.enemies = [];
+    this.bonus = [];
+    this.player = [];
+    this.bunkers = [];
+    this.projectiles = [];
+    this.particles = [];
   }
 
-  /** Clear transient visual effects before a new run. */
-  resetEffects() {
-    this.bursts.reset();
-  }
-
-  /** Redraw the playfield from the current simulation state. */
-  render(run: Run) {
-    this.graphics.clear();
-    const animationTick = this.reducedMotion ? 0 : run.tick;
-    this.drawBackground(animationTick);
-    for (const enemy of run.formation.enemies)
-      drawSprite(this.graphics, enemy.type, enemy.x, enemy.y, animationTick);
-    this.drawBunkers(run.bunkers);
-    const craft = run.bonusFlight.craft;
-    if (craft)
-      drawSprite(this.graphics, "bonus", craft.x, craft.y, animationTick);
-    if (shipVisible(run, this.reducedMotion))
-      drawSprite(
-        this.graphics,
-        "player",
-        run.player.x,
-        run.player.y,
-        animationTick,
-      );
-    for (const projectile of run.projectiles) this.drawProjectile(projectile);
-    this.bursts.draw(this.graphics);
+  /** Paint collected commands in exact M3 Z-order regardless of handler order. */
+  private flush(): void {
+    for (const sprite of this.enemies) {
+      drawSprite(this.graphics, sprite.name, sprite.x, sprite.y, sprite.tick);
+    }
+    this.drawBunkers();
+    for (const sprite of this.bonus) {
+      drawSprite(this.graphics, sprite.name, sprite.x, sprite.y, sprite.tick);
+    }
+    for (const sprite of this.player) {
+      drawSprite(this.graphics, sprite.name, sprite.x, sprite.y, sprite.tick);
+    }
+    for (const projectile of this.projectiles) this.drawProjectile(projectile);
+    for (const spark of this.particles) {
+      this.graphics
+        .fillStyle(spark.color, spark.alpha)
+        .fillRect(spark.x, spark.y, particleSize, particleSize);
+    }
   }
 
   /** Draw the occupied cells of each bunker so damage leaves visible gaps. */
-  private drawBunkers(bunkers: Run["bunkers"]) {
-    for (const bunker of bunkers) {
-      for (const { x, y } of bunker.cells) {
+  private drawBunkers(): void {
+    for (const cells of this.bunkers) {
+      for (const { x, y } of cells) {
         this.graphics
           .fillStyle(bunkerColor)
           .fillRect(x, y, bunkerCellSize, bunkerCellSize);
@@ -91,8 +128,8 @@ export class GameRenderer {
     }
   }
 
-  /** Draw the looping starfield and the formation’s defeat line. */
-  private drawBackground(tick: number) {
+  /** Draw the looping starfield and the formation's defeat line. */
+  private drawBackground(tick: number): void {
     for (const { x, y, speed } of this.stars) {
       const offset = Math.floor((tick * speed) / starfield.ticksPerStep);
       const color =
@@ -108,8 +145,8 @@ export class GameRenderer {
     }
   }
 
-  /** Draw a shot’s glow, body, and core using its owner’s color. */
-  private drawProjectile({ x, y, owner }: Run["projectiles"][number]) {
+  /** Draw a shot's glow, body, and core using its owner's color. */
+  private drawProjectile({ x, y, owner }: ProjectileCommand): void {
     for (const { name, width, height, alpha } of projectileLayers) {
       const color = name === "core" ? 0xffffff : projectileColors[owner];
       this.graphics
@@ -117,12 +154,4 @@ export class GameRenderer {
         .fillRect(x - width / 2, y - height / 2, width, height);
     }
   }
-}
-
-/** Decide whether to draw the ship during normal play or its protection blink. */
-function shipVisible(run: Run, reducedMotion: boolean) {
-  if (run.status === "lost") return false;
-  if (reducedMotion || !run.player.isProtected(run.tick)) return true;
-  // Alternate visible and hidden blocks of ticks. Pausing freezes the blink with the run.
-  return Math.floor(run.tick / protectionBlinkTicks) % 2 === 0;
 }

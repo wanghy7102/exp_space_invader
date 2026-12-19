@@ -1,7 +1,5 @@
 import type Phaser from "phaser";
-import type { EnemyType } from "../entities/combat";
-
-type SpriteName = EnemyType | "player" | "bonus";
+import type { SpriteName } from "../events/types";
 type Sprite = {
   palette: readonly number[];
   frames: readonly (readonly string[])[];

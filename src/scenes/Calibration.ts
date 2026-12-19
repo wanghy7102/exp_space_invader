@@ -1,7 +1,7 @@
 import { requireElement } from "../ui/GameHud";
 import Phaser from "phaser";
 import { seededRandom } from "../utils/random";
-import { advance, makeStars } from "../systems/stars";
+import { advance, makeStars } from "../rendering/stars";
 
 const glyphs: Record<string, number[]> = {
   S: [31, 16, 16, 31, 1, 1, 31],

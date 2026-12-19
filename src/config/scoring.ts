@@ -1,4 +1,4 @@
-import type { EnemyType } from "../entities/combat";
+import type { EnemyType } from "../events/types";
 
 export const enemyPoints = {
   commander: 30,

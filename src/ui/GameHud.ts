@@ -1,5 +1,5 @@
-import type { Run } from "../entities/combat";
-import type { Mode } from "../game/GameSession";
+import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
+import type { GameEventLoop, Mode } from "../events/types";
 
 const messages: Record<
   Mode,
@@ -46,21 +46,37 @@ export class GameHud {
     this.button.addEventListener("click", start);
     return () => this.button.removeEventListener("click", start);
   }
+
+  /** Subscribe HUD elements directly to state-change events on the loop. */
+  connect(loop: GameEventLoop): Unsubscribe {
+    return combineUnsubscribes([
+      loop.on("mode-changed", ({ mode }) => this.show(mode)),
+      loop.on("enemy-count-changed", ({ count }) =>
+        updateText(this.targets, count + " LEFT"),
+      ),
+      loop.on("score-changed", ({ total }) =>
+        updateText(this.score, String(total)),
+      ),
+      loop.on("best-score-changed", ({ best }) =>
+        updateText(this.best, String(best)),
+      ),
+      loop.on("lives-changed", ({ lives }) =>
+        updateText(this.lives, String(lives)),
+      ),
+      loop.on("run-started", ({ wave }) => updateText(this.wave, String(wave))),
+      loop.on("wave-started", ({ wave }) =>
+        updateText(this.wave, String(wave)),
+      ),
+    ]);
+  }
+
   /** Display the controls and status message appropriate to the current mode. */
-  show(mode: Mode) {
+  show(mode: Mode): void {
     const message = messages[mode];
     this.panel.hidden = mode === "playing";
     this.title.textContent = message.title;
     this.button.textContent = message.button;
     this.status.textContent = message.status;
-  }
-  /** Refresh the visible score, best, ships, wave, and target count. */
-  update(run: Run, bestScore: number) {
-    updateText(this.targets, run.formation.enemies.length + " LEFT");
-    updateText(this.score, String(run.score.total));
-    updateText(this.best, String(bestScore));
-    updateText(this.lives, String(run.player.lives));
-    updateText(this.wave, String(run.wave));
   }
 }
 

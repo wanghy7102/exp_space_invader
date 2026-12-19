@@ -1,4 +1,4 @@
-import type { PlayerInput } from "../entities/combat";
+import type { PlayerInput } from "../events/types";
 
 type Action = "left" | "right" | "fire" | "start" | "pause";
 const controls: Record<string, Action> = {

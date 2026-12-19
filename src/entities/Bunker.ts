@@ -1,9 +1,33 @@
-import { bunkerCellSize } from "../config/bunkers";
+import {
+  bunkerCellSize,
+  bunkerCount,
+  bunkerShape,
+  bunkerTopY,
+} from "../config/bunkers";
+import { field } from "../config/display";
 import { enemy as enemySize } from "../config/gameplay";
-import type { Enemy, Point } from "./combat";
-import type { BunkerHit } from "./events";
+import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
+import type { EnemySnapshot, GameEventLoop, Point } from "../events/types";
 
-/** Check whether a shot’s vertical path intersects one occupied cell. */
+/** Build the default intact cell mask for one lane index in [0, bunkerCount). */
+export function createBunkerLaneCells(laneIndex: number): Point[] {
+  // Divide the field into equal lanes and center one bunker in each lane.
+  // The mask's row and column indices become cell coordinates in logical pixels.
+  const spacing = field.width / bunkerCount;
+  const centerX = laneIndex * spacing + spacing / 2;
+  return bunkerShape.flatMap((row, rowIndex) => {
+    const left = centerX - (row.length * bunkerCellSize) / 2;
+    return Array.from(row, (pixel, column) => ({
+      pixel,
+      x: left + column * bunkerCellSize,
+      y: bunkerTopY + rowIndex * bunkerCellSize,
+    }))
+      .filter(({ pixel }) => pixel === "#")
+      .map(({ x, y }) => ({ x, y }));
+  });
+}
+
+/** Check whether a shot's vertical path intersects one occupied cell. */
 function crossesCell(x: number, fromY: number, toY: number, cell: Point) {
   // Test the full vertical path. A shot can cross a four-pixel cell in one tick.
   // Each cell excludes its right and bottom edges so adjacent cells share no pixels.
@@ -15,8 +39,8 @@ function crossesCell(x: number, fromY: number, toY: number, cell: Point) {
   );
 }
 
-/** Check whether a cell occupies any area inside an enemy’s hitbox. */
-function overlapsEnemy(cell: Point, enemy: Enemy) {
+/** Check whether a cell occupies any area inside an enemy's hitbox. */
+function overlapsEnemy(cell: Point, enemy: EnemySnapshot) {
   // Enemy positions are centers and bunker cells use their top-left corners.
   // Strict inequalities require overlap on both axes. Touching an edge leaves the cell intact.
   const halfWidth = enemySize.width / 2;
@@ -29,46 +53,97 @@ function overlapsEnemy(cell: Point, enemy: Enemy) {
   );
 }
 
-/** Own the solid cells of one destructible bunker. */
+/** Own the solid cells of one independent destructible bunker on the event loop. */
 export class Bunker {
+  readonly #loop: GameEventLoop;
+  readonly #id: number;
+  readonly #initialCells?: readonly Readonly<Point>[];
+  readonly #unsubscribe: Unsubscribe;
   #cells: Point[];
 
-  /** Copy the starting mask so each bunker owns its cells. */
-  constructor(cells: readonly Readonly<Point>[]) {
-    this.#cells = cells.map((cell) => ({ ...cell }));
+  /** Register one bunker instance with its lane id and optional starting cell mask. */
+  constructor(
+    loop: GameEventLoop,
+    id: number,
+    initialCells?: readonly Readonly<Point>[],
+  ) {
+    this.#loop = loop;
+    this.#id = id;
+    this.#initialCells = initialCells?.map((cell) => ({ ...cell }));
+    this.#cells = this.buildInitialCells();
+    this.#unsubscribe = combineUnsubscribes([
+      loop.on("run-started", () => this.reset()),
+      loop.on("wave-started", () => this.reset()),
+      loop.on("formation-moved", ({ enemies }) => this.erode(enemies)),
+      loop.on("shot-swept", (event) => this.checkShot(event)),
+      loop.on("bunker-cell-struck", (event) => {
+        if (event.bunkerId === this.#id) this.damage(event.cell);
+      }),
+      loop.on("render:entities", () => {
+        this.#loop.emit({ type: "draw-bunker-cells", cells: this.#cells });
+      }),
+    ]);
   }
 
-  /** Expose solid cell coordinates for read-only rendering. */
-  get cells(): readonly Readonly<Point>[] {
-    return this.#cells;
+  /** Remove all handlers for this bunker from the event loop. */
+  dispose(): void {
+    this.#unsubscribe();
   }
 
-  /** Find the first solid cell along a vertical shot without damaging it. */
-  findImpact(
-    x: number,
-    fromY: number,
-    toY: number,
-  ): Readonly<Point> | undefined {
+  /** Build a fresh copy of this bunker's starting cell mask. */
+  private buildInitialCells(): Point[] {
+    return this.#initialCells
+      ? this.#initialCells.map((cell) => ({ ...cell }))
+      : createBunkerLaneCells(this.#id);
+  }
+
+  /** Restore all solid cells at the beginning of a run or wave. */
+  private reset(): void {
+    this.#cells = this.buildInitialCells();
+  }
+
+  /** Report the earliest solid cell along a swept shot without mutating it. */
+  private checkShot(event: {
+    shotId: number;
+    x: number;
+    fromY: number;
+    toY: number;
+  }): void {
+    const goingDown = event.toY >= event.fromY;
     let first: Point | undefined;
     for (const cell of this.#cells) {
-      if (!crossesCell(x, fromY, toY, cell)) continue;
-      if (!first || (toY >= fromY ? cell.y < first.y : cell.y > first.y))
+      if (!crossesCell(event.x, event.fromY, event.toY, cell)) continue;
+      if (!first || (goingDown ? cell.y < first.y : cell.y > first.y)) {
         first = cell;
+      }
     }
-    return first;
+    if (!first) return;
+    this.#loop.emit({
+      type: "impact-candidate",
+      shotId: event.shotId,
+      kind: "bunker",
+      bunkerId: this.#id,
+      cell: first,
+      impactY: first.y,
+      goingDown,
+    });
   }
 
-  /** Remove the live cell returned by findImpact and report its destruction. */
-  damage(cell: Readonly<Point>): BunkerHit | undefined {
+  /** Remove the confirmed live cell and emit a hit event at its center. */
+  private damage(cell: Readonly<Point>): void {
     const index = this.#cells.indexOf(cell);
     if (index === -1) return;
     this.#cells.splice(index, 1);
     const halfCell = bunkerCellSize / 2;
-    return { type: "bunker-hit", x: cell.x + halfCell, y: cell.y + halfCell };
+    this.#loop.emit({
+      type: "bunker-hit",
+      x: cell.x + halfCell,
+      y: cell.y + halfCell,
+    });
   }
 
-  /** Remove cells overlapping any enemy hitbox. */
-  erode(enemies: readonly Readonly<Enemy>[]) {
+  /** Remove cells overlapping any enemy hitbox after the formation moves. */
+  private erode(enemies: readonly EnemySnapshot[]): void {
     this.#cells = this.#cells.filter(
       (cell) => !enemies.some((enemy) => overlapsEnemy(cell, enemy)),
     );

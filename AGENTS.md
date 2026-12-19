@@ -6,6 +6,7 @@ Read README.md, the owning spec and the relevant roadmap milestone. The owner ap
 
 - Approved specs govern behavior. Update them when requirements change. Resolve conflicting requirements with the owner. Ask before major dependencies, architecture changes or significant design departures.
 - Within approved scope, implement, test and review independently. Delegate independent tasks to specialized agents where appropriate and authorized. Assign distinct file ownership and review the combined result.
+- Route all gameplay and presentation through `EventLoop` using ordered phase events. Entities own their state and only handle and emit events—never calling peers or importing peer entities. Keep reaction draining synchronous and FIFO so outcomes remain deterministic, with reactions draining completely before the next phase event runs.
 - Keep art, audio and enemy designs original. Keep gameplay independent of Phaser, browser storage and the wall clock.
 
 ## Engineering standards for every implementation round
