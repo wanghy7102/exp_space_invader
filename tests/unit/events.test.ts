@@ -1,3 +1,5 @@
+import { Player } from "../../src/entities/Player";
+import { player as rules } from "../../src/config/gameplay";
 import { EnemyFormation } from "../../src/entities/EnemyFormation";
 import { putPlayerOnLastLife } from "../fixtures/player";
 import { expect, it } from "vitest";
@@ -70,4 +72,20 @@ it("emits formation notes sooner when fewer enemies remain", () => {
 
   expect(firstBeat(40)).toBe(48);
   expect(firstBeat(4)).toBeLessThan(firstBeat(40));
+});
+
+it("returns a ShipHit only for hits that take a life", () => {
+  const player = new Player();
+  player.move(1);
+  const hit = { type: "ship-hit", x: player.x, y: player.y };
+  const protection = rules.respawnProtectionTicks;
+
+  expect(player.takeHit(0)).toEqual(hit);
+  expect(player.takeHit(0)).toBeUndefined();
+  expect(player.takeHit(protection - 1)).toBeUndefined();
+  expect(player.lives).toBe(2);
+  expect(player.takeHit(protection)).toEqual(hit);
+  expect(player.takeHit(2 * protection)).toEqual(hit);
+  expect(player.lives).toBe(0);
+  expect(player.takeHit(3 * protection)).toBeUndefined();
 });
