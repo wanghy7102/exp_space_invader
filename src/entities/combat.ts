@@ -1,3 +1,4 @@
+import type { EnemyFormation } from "./EnemyFormation";
 import type { Player } from "./Player";
 
 export type EnemyType = "commander" | "fighter" | "scout";
@@ -8,7 +9,7 @@ export type Enemy = Point & { type: EnemyType };
 export type Projectile = Point & { owner: "player" | "enemy" };
 export interface Run {
   readonly player: Player;
-  enemies: Enemy[];
+  formation: EnemyFormation;
   projectiles: Projectile[];
   tick: number;
   status: "playing" | "lost";
@@ -17,9 +18,6 @@ export interface Run {
   bunkers: Bunker[];
   bonus: BonusCraft | null;
   nextBonusTick: number;
-  heading: number;
-  formationBeatProgress: number;
-  nextEnemyFireTick: number;
 }
 
 export type PlayerInput = { direction: number; fire: boolean };

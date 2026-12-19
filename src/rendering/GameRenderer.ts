@@ -59,7 +59,7 @@ export class GameRenderer {
     this.graphics.clear();
     const animationTick = this.reducedMotion ? 0 : run.tick;
     this.drawBackground(animationTick);
-    for (const enemy of run.enemies)
+    for (const enemy of run.formation.enemies)
       drawSprite(this.graphics, enemy.type, enemy.x, enemy.y, animationTick);
     this.drawBunkers(run.bunkers);
     if (run.bonus)

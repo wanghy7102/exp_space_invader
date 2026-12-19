@@ -1,16 +1,10 @@
 import type { EventSink } from "../entities/events";
 import { Player } from "../entities/Player";
-import { fireTiming } from "../config/gameplay";
+import { EnemyFormation } from "../entities/EnemyFormation";
 import type { PlayerInput, Run } from "../entities/combat";
 import type { RandomSource } from "../utils/random";
 import { advanceBonus } from "./bonus";
 import { createBunkers, erodeBunkers } from "./bunkers";
-import {
-  advanceFormation,
-  createFormation,
-  fireEnemyProjectile,
-  waveDifficulty,
-} from "./formation";
 import { advanceProjectiles, firePlayerProjectile } from "./projectiles";
 
 export type { Run } from "../entities/combat";
@@ -21,13 +15,10 @@ const startingWave = 1;
 export function createRun(): Run {
   return {
     player: new Player(),
-    enemies: createFormation(startingWave),
+    formation: new EnemyFormation(startingWave, 0),
     projectiles: [],
     tick: 0,
     status: "playing",
-    heading: 1,
-    formationBeatProgress: 0,
-    nextEnemyFireTick: fireTiming.initialDelayTicks,
     wave: startingWave,
     score: 0,
     bunkers: createBunkers(),
@@ -39,17 +30,11 @@ export function createRun(): Run {
 /** Reset the formation, cover, and shots while carrying the player’s run forward. */
 function beginNextWave(run: Run) {
   run.wave++;
-  run.enemies = createFormation(run.wave);
-  run.heading = 1;
-  run.formationBeatProgress = 0;
+  run.formation = new EnemyFormation(run.wave, run.tick);
   run.projectiles = [];
   run.bunkers = createBunkers();
   run.bonus = null;
   run.nextBonusTick = 0;
-  run.nextEnemyFireTick =
-    run.tick +
-    fireTiming.initialDelayTicks -
-    waveDifficulty(run.wave).fireReduction;
 }
 
 /** Apply one tick of input, movement, firing, and outcome checks in game order. */
@@ -62,18 +47,21 @@ export function simulateTick(
   if (run.status !== "playing") return;
   run.tick++;
   run.player.move(input.direction);
-  advanceFormation(run, emit);
+  if (run.formation.advance(run.tick, emit)) run.status = "lost";
   if (hasEnded(run, emit)) return;
 
-  erodeBunkers(run.bunkers, run.enemies);
+  erodeBunkers(run.bunkers, run.formation.enemies);
   if (input.fire) firePlayerProjectile(run, emit);
   advanceBonus(run, random);
   advanceProjectiles(run, random, emit);
 
   // Losing the last life takes precedence over clearing the formation.
   if (hasEnded(run, emit)) return;
-  if (!run.enemies.length) beginNextWave(run);
-  else if (run.tick === run.nextEnemyFireTick) fireEnemyProjectile(run, random);
+  if (!run.formation.enemies.length) beginNextWave(run);
+  else {
+    const shot = run.formation.fireIfDue(run.tick, random);
+    if (shot) run.projectiles.push(shot);
+  }
 }
 
 /** Report an ending caused by the current tick. */
