@@ -1,5 +1,5 @@
 import { enemyPoints, extraLifeScore } from "../config/scoring";
-import type { EnemyType } from "./combat";
+import type { EnemyDefeated } from "./events";
 
 /** Own points and the one-time extra-life threshold for a run. */
 export class Score {
@@ -18,7 +18,7 @@ export class Score {
   }
 
   /** Record an enemy defeat and report whether its points earned an extra life. */
-  recordKill(type: EnemyType): boolean {
-    return this.add(enemyPoints[type]);
+  handleEnemyDefeated(event: EnemyDefeated): boolean {
+    return this.add(enemyPoints[event.enemyType]);
   }
 }
