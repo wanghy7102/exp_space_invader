@@ -3,7 +3,6 @@ import { defenseLineY, player as rules } from "../config/gameplay";
 import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
 import type { GameEventLoop, Point } from "../events/types";
 
-const protectionBlinkTicks = 6;
 const halfWidth = rules.width / 2;
 const halfHeight = rules.height / 2;
 
@@ -59,9 +58,7 @@ export class Player {
       loop.on("game-over", () => {
         this.#defeated = true;
       }),
-      loop.on("render:entities", ({ tick, reducedMotion }) =>
-        this.emitDraw(tick, reducedMotion),
-      ),
+      loop.on("render:entities", ({ tick }) => this.emitRenderState(tick)),
     ]);
   }
 
@@ -105,21 +102,14 @@ export class Player {
     }
   }
 
-  /** Emit a draw event when the ship is alive and visible in its blink cycle. */
-  private emitDraw(tick: number, reducedMotion: boolean): void {
-    if (this.#defeated) return;
-    const blinkVisible =
-      reducedMotion ||
-      !this.isProtected(tick) ||
-      Math.floor(tick / protectionBlinkTicks) % 2 === 0;
-    if (!blinkVisible) return;
+  /** Report the ship's position, defeat, and protection at the requested tick. */
+  private emitRenderState(tick: number): void {
     this.#loop.emit({
-      type: "draw-sprite",
-      layer: "player",
-      name: "player",
+      type: "player-render-state",
       x: this.#x,
       y: rules.centerY,
-      tick: reducedMotion ? 0 : tick,
+      defeated: this.#defeated,
+      protected: this.isProtected(tick),
     });
   }
 }

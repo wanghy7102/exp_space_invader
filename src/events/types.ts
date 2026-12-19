@@ -187,9 +187,16 @@ export type GameEventMap = {
     reducedMotion: boolean;
   };
   "render:end": { type: "render:end" };
+  "player-render-state": {
+    type: "player-render-state";
+    x: number;
+    y: number;
+    defeated: boolean;
+    protected: boolean;
+  };
   "draw-sprite": {
     type: "draw-sprite";
-    layer: "enemy" | "bonus" | "player";
+    layer: "enemy" | "bonus";
     name: SpriteName;
     x: number;
     y: number;
