@@ -5,6 +5,7 @@ import { defenseLineY } from "../config/gameplay";
 import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
 import type {
   GameEventLoop,
+  GameEventMap,
   Point,
   ShotOwner,
   SparkView,
@@ -26,6 +27,7 @@ const bunkerColor = 0x278d6e;
 const bunkerRim = 0x5bd7a5;
 const bunkerRimHeight = 1;
 const particleSize = 3;
+const protectionBlinkTicks = 6;
 const projectileColors = { player: 0x60ffcf, enemy: 0xff4459 };
 const projectileLayers = [
   { name: "glow", width: 8, height: 20, alpha: 0.28 },
@@ -46,7 +48,9 @@ export class GameRenderer {
   private readonly stars = makeStars(seededRandom(starfield.seed));
   private enemies: SpriteCommand[] = [];
   private bonus: SpriteCommand[] = [];
-  private player: SpriteCommand[] = [];
+  private player: GameEventMap["player-render-state"] | undefined;
+  private frameTick = 0;
+  private reducedMotion = false;
   private bunkers: (readonly Readonly<Point>[])[] = [];
   private projectiles: ProjectileCommand[] = [];
   private particles: readonly SparkView[] = [];
@@ -59,17 +63,17 @@ export class GameRenderer {
     return combineUnsubscribes([
       loop.on("render:begin", ({ tick, reducedMotion }) => {
         this.resetBuckets();
+        this.frameTick = tick;
+        this.reducedMotion = reducedMotion;
         this.graphics.clear();
         this.drawBackground(reducedMotion ? 0 : tick);
       }),
       loop.on("draw-sprite", ({ layer, name, x, y, tick }) => {
-        const bucket =
-          layer === "enemy"
-            ? this.enemies
-            : layer === "bonus"
-              ? this.bonus
-              : this.player;
+        const bucket = layer === "enemy" ? this.enemies : this.bonus;
         bucket.push({ name, x, y, tick });
+      }),
+      loop.on("player-render-state", (player) => {
+        this.player = player;
       }),
       loop.on("draw-bunker-cells", ({ cells }) => {
         this.bunkers.push(cells);
@@ -88,7 +92,7 @@ export class GameRenderer {
   private resetBuckets(): void {
     this.enemies = [];
     this.bonus = [];
-    this.player = [];
+    this.player = undefined;
     this.bunkers = [];
     this.projectiles = [];
     this.particles = [];
@@ -103,15 +107,26 @@ export class GameRenderer {
     for (const sprite of this.bonus) {
       drawSprite(this.graphics, sprite.name, sprite.x, sprite.y, sprite.tick);
     }
-    for (const sprite of this.player) {
-      drawSprite(this.graphics, sprite.name, sprite.x, sprite.y, sprite.tick);
-    }
+    this.drawPlayer();
     for (const projectile of this.projectiles) this.drawProjectile(projectile);
     for (const spark of this.particles) {
       this.graphics
         .fillStyle(spark.color, spark.alpha)
         .fillRect(spark.x, spark.y, particleSize, particleSize);
     }
+  }
+
+  /** Paint the active ship, blinking during protection when motion is enabled. */
+  private drawPlayer(): void {
+    const player = this.player;
+    if (!player || player.defeated) return;
+    // Alternate visible and hidden six-tick intervals on the simulation clock.
+    const blinkHidden =
+      Math.floor(this.frameTick / protectionBlinkTicks) % 2 !== 0;
+    if (player.protected && !this.reducedMotion && blinkHidden) return;
+
+    const spriteTick = this.reducedMotion ? 0 : this.frameTick;
+    drawSprite(this.graphics, "player", player.x, player.y, spriteTick);
   }
 
   /** Draw the occupied cells of each bunker so damage leaves visible gaps. */

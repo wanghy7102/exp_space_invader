@@ -143,9 +143,10 @@ export function readSnapshot(
         enemies.push({ type: sprite.name, x: sprite.x, y: sprite.y });
       } else if (sprite.layer === "bonus") {
         bonus = { x: sprite.x, y: sprite.y };
-      } else if (sprite.layer === "player") {
-        player = { x: sprite.x, y: sprite.y };
       }
+    }),
+    loop.on("player-render-state", ({ x, y, defeated }) => {
+      if (!defeated) player = { x, y };
     }),
     loop.on("draw-bunker-cells", ({ cells }) => {
       bunkers.push(cells.map((cell) => ({ ...cell })));
