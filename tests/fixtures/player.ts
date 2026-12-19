@@ -12,9 +12,11 @@ export function putPlayerOnLastLife(run: Run) {
 
 /** Expose comparable run state while leaving nested collections shared with the run. */
 export function readRunState(run: Run) {
-  const { player, formation, bunkers, ...state } = run;
+  const { player, formation, bunkers, bonusFlight, ...state } = run;
   return {
     ...state,
+    bonus: bonusFlight.craft,
+    nextBonusTick: bonusFlight.nextSpawnTick,
     bunkers: bunkers.map((bunker) => bunker.cells),
     enemies: formation.enemies,
     nextFireTick: formation.nextFireTick,

@@ -11,3 +11,9 @@ export function seededRandom(seed: number): RandomSource {
     return seed / uint32Range;
   };
 }
+
+/** Sample uniformly from the inclusive integer range. */
+export function randomInteger(min: number, max: number, random: RandomSource) {
+  // A sample in [0, 1) selects one of max - min + 1 integer slots.
+  return min + Math.floor(random() * (max - min + 1));
+}

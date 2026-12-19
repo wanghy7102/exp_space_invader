@@ -3,7 +3,7 @@ import { Player } from "../entities/Player";
 import { EnemyFormation } from "../entities/EnemyFormation";
 import type { PlayerInput, Run } from "../entities/combat";
 import type { RandomSource } from "../utils/random";
-import { advanceBonus } from "./bonus";
+import { BonusFlight } from "../entities/BonusFlight";
 import { createBunkers } from "./bunkers";
 import { advanceProjectiles, firePlayerProjectile } from "./projectiles";
 
@@ -22,8 +22,7 @@ export function createRun(): Run {
     wave: startingWave,
     score: 0,
     bunkers: createBunkers(),
-    bonus: null,
-    nextBonusTick: 0,
+    bonusFlight: new BonusFlight(),
   };
 }
 
@@ -33,8 +32,7 @@ function beginNextWave(run: Run) {
   run.formation = new EnemyFormation(run.wave, run.tick);
   run.projectiles = [];
   run.bunkers = createBunkers();
-  run.bonus = null;
-  run.nextBonusTick = 0;
+  run.bonusFlight = new BonusFlight();
 }
 
 /** Apply one tick of input, movement, firing, and outcome checks in game order. */
@@ -52,7 +50,7 @@ export function simulateTick(
 
   for (const bunker of run.bunkers) bunker.erode(run.formation.enemies);
   if (input.fire) firePlayerProjectile(run, emit);
-  advanceBonus(run, random);
+  run.bonusFlight.advance(run.tick, random);
   advanceProjectiles(run, random, emit);
 
   // Losing the last life takes precedence over clearing the formation.

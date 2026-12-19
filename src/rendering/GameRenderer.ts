@@ -62,14 +62,9 @@ export class GameRenderer {
     for (const enemy of run.formation.enemies)
       drawSprite(this.graphics, enemy.type, enemy.x, enemy.y, animationTick);
     this.drawBunkers(run.bunkers);
-    if (run.bonus)
-      drawSprite(
-        this.graphics,
-        "bonus",
-        run.bonus.x,
-        run.bonus.y,
-        animationTick,
-      );
+    const craft = run.bonusFlight.craft;
+    if (craft)
+      drawSprite(this.graphics, "bonus", craft.x, craft.y, animationTick);
     if (shipVisible(run, this.reducedMotion))
       drawSprite(
         this.graphics,

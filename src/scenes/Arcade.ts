@@ -83,7 +83,7 @@ function connectPresentation(scene: Phaser.Scene, session: GameSession) {
   };
   session.onTick = (events) => {
     renderer.updateEffects(events);
-    audio.handleGameEvents(events, session.run.bonus !== null);
+    audio.handleGameEvents(events, session.run.bonusFlight.craft !== null);
   };
 
   /** Remove presentation listeners and release the browser audio context. */
