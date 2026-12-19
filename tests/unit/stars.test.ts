@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { seededRandom } from "../../src/utils/random";
-import { advance, makeStars } from "../../src/systems/stars";
+import { advance, makeStars } from "../../src/rendering/stars";
 it("replays the same seed independently of render batching", () => {
   const a = makeStars(seededRandom(42)),
     b = makeStars(seededRandom(42));

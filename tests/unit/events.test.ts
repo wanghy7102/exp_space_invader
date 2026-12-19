@@ -1,71 +1,92 @@
-import { Player } from "../../src/entities/Player";
-import { player as rules } from "../../src/config/gameplay";
-import { EnemyFormation } from "../../src/entities/EnemyFormation";
-import { putPlayerOnLastLife } from "../fixtures/player";
 import { expect, it } from "vitest";
-import type { GameEvent } from "../../src/entities/events";
-import { createRun, simulateTick } from "../../src/systems/combat";
+import { player as rules } from "../../src/config/gameplay";
+import { Player } from "../../src/entities/Player";
+import { EventLoop } from "../../src/events/EventLoop";
+import type { GameEventMap } from "../../src/events/types";
+import { createTestWorld } from "../fixtures/combat";
+import { putPlayerOnLastLife } from "../fixtures/player";
 
-/** Capture one tick of effects without depending on Phaser or audio. */
-function tick(run: ReturnType<typeof createRun>, fire = false) {
-  const events: GameEvent[] = [];
-  simulateTick(
-    run,
-    { direction: 0, fire },
-    () => 0.5,
-    (event) => events.push(event),
-  );
-  return events;
-}
-
-it("emits fire only when the game accepts the shot", () => {
-  const run = createRun();
-  expect(tick(run, true)).toContainEqual({
+it("emits player-fired only when the game accepts the shot", () => {
+  const world = createTestWorld();
+  const first = world.step({ direction: 0, fire: true }, () => 0.5);
+  expect(first).toContainEqual({
     type: "player-fired",
-    x: run.player.x,
+    x: 240,
     y: 570,
   });
-  expect(tick(run, true)).toEqual([]);
+  const second = world.step({ direction: 0, fire: true }, () => 0.5);
+  expect(second.some((event) => event.type === "player-fired")).toBe(false);
 });
 
 it("reports the impact and game over once on the final life", () => {
-  const run = createRun();
-  putPlayerOnLastLife(run);
-  const defeatTick = run.tick + 1;
-  run.projectiles.push({ owner: "enemy", x: run.player.x, y: run.player.y });
-  expect(tick(run)).toEqual([
-    { type: "ship-hit", x: run.player.x, y: run.player.y },
+  const world = createTestWorld();
+  putPlayerOnLastLife(world);
+  const defeatTick = world.tick + 1;
+  const player = world.snapshot().player;
+  if (!player) throw new Error("Expected player ship");
+  world.loop.emit({
+    type: "projectile-spawned",
+    owner: "enemy",
+    x: player.x,
+    y: player.y,
+  });
+  const events = world
+    .step({ direction: 0, fire: false }, () => 0.5)
+    .filter((event) => event.type === "ship-hit" || event.type === "game-over");
+  expect(events).toEqual([
+    { type: "ship-hit", x: player.x, y: player.y },
     { type: "game-over", tick: defeatTick },
   ]);
-  expect(tick(run)).toEqual([]);
+  expect(
+    world
+      .step({ direction: 0, fire: false }, () => 0.5)
+      .filter((event) => event.type !== "advance"),
+  ).toEqual([]);
 });
 
 it("reports the scoring impact and extra life across a wave boundary", () => {
-  const run = createRun();
-  run.formation = new EnemyFormation(run.wave, run.tick, [
-    { type: "scout", x: 240, y: 104 },
-  ]);
-  run.score.add(1490);
-  run.projectiles.push({ owner: "player", x: 240, y: 114 });
-  expect(tick(run)).toMatchObject([
+  const world = createTestWorld();
+  world.loop.emit({
+    type: "wave-started",
+    wave: 1,
+    tick: 0,
+    enemies: [{ type: "scout", x: 240, y: 104 }],
+  });
+  world.loop.emit({ type: "points-awarded", points: 1490, tick: 0 });
+  world.loop.emit({
+    type: "projectile-spawned",
+    owner: "player",
+    x: 240,
+    y: 114,
+  });
+  const events = world
+    .step({ direction: 0, fire: false }, () => 0.5)
+    .filter(
+      (event) =>
+        event.type === "enemy-destroyed" || event.type === "extra-life",
+    );
+  expect(events).toMatchObject([
     { type: "enemy-destroyed", y: 104 },
     { type: "extra-life", tick: 1 },
   ]);
-  expect(run.wave).toBe(2);
+  expect(world.wave).toBe(2);
 });
 
 it("emits formation notes sooner when fewer enemies remain", () => {
-  /** Return the number of ticks to reach the first beat at a given strength. */
   function firstBeat(survivors: number) {
-    const run = createRun();
-    run.formation = new EnemyFormation(
-      run.wave,
-      run.tick,
-      run.formation.enemies.slice(0, survivors),
-    );
-    while (run.tick < 60) {
-      if (tick(run).some(({ type }) => type === "formation-step"))
-        return run.tick;
+    const world = createTestWorld();
+    const subset = world.snapshot().enemies.slice(0, survivors);
+    world.loop.emit({
+      type: "wave-started",
+      wave: 1,
+      tick: 0,
+      enemies: subset,
+    });
+    while (world.tick < 60) {
+      const events = world.step({ direction: 0, fire: false }, () => 0.5);
+      if (events.some(({ type }) => type === "formation-step")) {
+        return world.tick;
+      }
     }
     throw new Error("Formation never reached its first beat");
   }
@@ -74,18 +95,30 @@ it("emits formation notes sooner when fewer enemies remain", () => {
   expect(firstBeat(4)).toBeLessThan(firstBeat(40));
 });
 
-it("returns a ShipHit only for hits that take a life", () => {
-  const player = new Player();
-  player.move(1);
-  const hit = { type: "ship-hit", x: player.x, y: player.y };
+it("emits ship-hit only for hits that take a life", () => {
+  const loop = new EventLoop<GameEventMap>();
+  new Player(loop);
+  const hits: { type: "ship-hit"; x: number; y: number }[] = [];
+  let lives = 3;
+  loop.on("ship-hit", (event) => hits.push(event));
+  loop.on("lives-changed", (event) => {
+    lives = event.lives;
+  });
+  loop.emit({
+    type: "phase:move",
+    tick: 0,
+    input: { direction: 1, fire: false },
+  });
+  const expected = { type: "ship-hit", x: 244, y: 584 };
   const protection = rules.respawnProtectionTicks;
 
-  expect(player.takeHit(0)).toEqual(hit);
-  expect(player.takeHit(0)).toBeUndefined();
-  expect(player.takeHit(protection - 1)).toBeUndefined();
-  expect(player.lives).toBe(2);
-  expect(player.takeHit(protection)).toEqual(hit);
-  expect(player.takeHit(2 * protection)).toEqual(hit);
-  expect(player.lives).toBe(0);
-  expect(player.takeHit(3 * protection)).toBeUndefined();
+  loop.emit({ type: "player-struck", tick: 0 });
+  loop.emit({ type: "player-struck", tick: 0 });
+  loop.emit({ type: "player-struck", tick: protection - 1 });
+  expect(lives).toBe(2);
+  loop.emit({ type: "player-struck", tick: protection });
+  loop.emit({ type: "player-struck", tick: 2 * protection });
+  expect(lives).toBe(0);
+  loop.emit({ type: "player-struck", tick: 3 * protection });
+  expect(hits).toEqual([expected, expected, expected]);
 });

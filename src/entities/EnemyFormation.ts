@@ -1,14 +1,16 @@
-import type { EnemyDefeated, EventSink } from "./events";
 import { field } from "../config/display";
 import {
-  enemy as enemySize,
-  formation,
   defenseLineY,
-  fireTiming,
   difficultyCaps,
+  enemy as enemySize,
+  fireTiming,
+  formation,
 } from "../config/gameplay";
-import type { Enemy, Projectile } from "./combat";
+import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
+import type { EnemySnapshot, GameEventLoop, Point } from "../events/types";
 import type { RandomSource } from "../utils/random";
+
+type FormationEnemy = EnemySnapshot & { readonly id: number };
 
 const initialCount = formation.rows.length * formation.columns;
 const halfWidth = enemySize.width / 2;
@@ -29,8 +31,8 @@ export function waveDifficulty(wave: number) {
   };
 }
 
-/** Lay out a fresh formation using the wave’s vertical offset in logical pixels. */
-function layoutEnemies(depth: number): Enemy[] {
+/** Lay out a fresh formation using the wave's vertical offset in logical pixels. */
+function layoutEnemies(depth: number): EnemySnapshot[] {
   const startY = formation.startY + depth;
   return formation.rows.flatMap((type, row) =>
     Array.from({ length: formation.columns }, (_, column) => ({
@@ -42,10 +44,10 @@ function layoutEnemies(depth: number): Enemy[] {
 }
 
 /** Find the lowest surviving enemy in each occupied column. */
-function lowestSurvivors(enemies: Enemy[]) {
+function lowestSurvivors(enemies: FormationEnemy[]) {
   // Column members share the same x coordinate because they move together.
   // Larger y is lower on screen. Keep one shooter per occupied column.
-  const byColumn = new Map<number, Enemy>();
+  const byColumn = new Map<number, FormationEnemy>();
   for (const enemy of enemies) {
     const current = byColumn.get(enemy.x);
     if (!current || enemy.y > current.y) byColumn.set(enemy.x, enemy);
@@ -53,57 +55,73 @@ function lowestSurvivors(enemies: Enemy[]) {
   return Array.from(byColumn.values());
 }
 
+/** Check a projectile center against an enemy's centered hitbox, including edges. */
+function touchesEnemy(point: Point, enemy: FormationEnemy) {
+  return (
+    Math.abs(enemy.x - point.x) <= halfWidth &&
+    Math.abs(enemy.y - point.y) <= halfHeight
+  );
+}
+
 /** Own surviving enemies and the timing of their movement, rhythm, and shots. */
 export class EnemyFormation {
-  readonly #enemies: Enemy[];
-  readonly #difficulty: ReturnType<typeof waveDifficulty>;
+  readonly #loop: GameEventLoop;
+  readonly #unsubscribe: Unsubscribe;
+  #enemies: FormationEnemy[] = [];
+  #difficulty = waveDifficulty(1);
   #heading = 1;
   #beatProgress = 0;
-  #nextFireTick: number;
+  #nextFireTick: number = fireTiming.initialDelayTicks;
+  #nextId = 1;
 
-  /** Create a formation for a wave, copying any supplied enemy layout. */
-  constructor(
+  /** Register formation handlers onto the shared event loop. */
+  constructor(loop: GameEventLoop) {
+    this.#loop = loop;
+    this.#unsubscribe = combineUnsubscribes([
+      loop.on("run-started", ({ wave, tick }) => this.reset(wave, tick)),
+      loop.on("wave-started", ({ wave, tick, enemies }) =>
+        this.reset(wave, tick, enemies),
+      ),
+      loop.on("phase:move", ({ tick }) => this.move(tick)),
+      loop.on("shot-swept", (event) => this.checkShot(event)),
+      loop.on("enemy-struck", ({ enemyId, tick }) =>
+        this.destroyEnemy(enemyId, tick),
+      ),
+      loop.on("enemy-fire-phase", ({ tick, random }) =>
+        this.fireIfDue(tick, random),
+      ),
+      loop.on("render:entities", ({ tick, reducedMotion }) =>
+        this.emitDraw(tick, reducedMotion),
+      ),
+    ]);
+  }
+
+  /** Remove all formation handlers from the event loop. */
+  dispose(): void {
+    this.#unsubscribe();
+  }
+
+  /** Rebuild the formation for a wave, optionally using a supplied layout. */
+  private reset(
     wave: number,
     startTick: number,
-    enemies?: readonly Readonly<Enemy>[],
-  ) {
+    customEnemies?: readonly EnemySnapshot[],
+  ): void {
     this.#difficulty = waveDifficulty(wave);
-    this.#enemies = enemies
-      ? enemies.map((enemy) => ({ ...enemy }))
-      : layoutEnemies(this.#difficulty.depth);
+    const source = customEnemies ?? layoutEnemies(this.#difficulty.depth);
+    this.#enemies = source.map((enemy) => ({ ...enemy, id: this.#nextId++ }));
+    this.#heading = 1;
+    this.#beatProgress = 0;
     this.#nextFireTick =
       startTick + fireTiming.initialDelayTicks - this.#difficulty.fireReduction;
+    this.#loop.emit({
+      type: "enemy-count-changed",
+      count: this.#enemies.length,
+    });
   }
 
-  /** Expose the surviving enemies in collision order to read-only consumers. */
-  get enemies(): readonly Readonly<Enemy>[] {
-    return this.#enemies;
-  }
-
-  /** Read the simulation tick on which the next shot is due. */
-  get nextFireTick() {
-    return this.#nextFireTick;
-  }
-
-  /** Remove the first matching enemy and return its defeat event. */
-  defeatFirstHit(
-    matches: (enemy: Readonly<Enemy>) => boolean,
-  ): EnemyDefeated | undefined {
-    const index = this.#enemies.findIndex(matches);
-    if (index < 0) return;
-    const [enemy] = this.#enemies.splice(index, 1);
-    if (!enemy) return;
-    return {
-      type: "enemy-defeated",
-      enemyType: enemy.type,
-      x: enemy.x,
-      y: enemy.y,
-    };
-  }
-
-  /** Move the formation and report whether it reached the defense line. */
-  advance(tick: number, emit?: EventSink) {
-    // The wave bonus sets the starting pace. Defeated enemies speed up the formation within the wave.
+  /** Move the formation, emit erosion snapshots, or signal a defense line breach. */
+  private move(tick: number): void {
     const kills = initialCount - this.#enemies.length;
     const speed =
       formation.initialSpeedPerTick +
@@ -123,31 +141,76 @@ export class EnemyFormation {
       if (atEdge) enemy.y += formation.descentDistance;
       else enemy.x += displacement;
     }
-    const breached = this.#enemies.some(
-      ({ y }) => y + halfHeight >= defenseLineY,
-    );
-    if (!breached) this.advanceBeat(tick, speed, emit);
-    return breached;
+    if (this.#enemies.some(({ y }) => y + halfHeight >= defenseLineY)) {
+      this.#loop.emit({ type: "defense-breached", tick });
+      return;
+    }
+    this.#loop.emit({
+      type: "formation-moved",
+      enemies: this.#enemies.map(({ type, x, y }) => ({ type, x, y })),
+    });
+    this.advanceBeat(tick, speed);
   }
 
-  /** Advance the soundtrack phase by the formation’s pace in pixels per tick. */
-  private advanceBeat(tick: number, speedPerTick: number, emit?: EventSink) {
+  /** Advance the soundtrack phase by the formation's pace in pixels per tick. */
+  private advanceBeat(tick: number, speedPerTick: number): void {
     // Count nominal travel at turns too so the beat keeps its tempo on descent.
     this.#beatProgress += speedPerTick;
     if (this.#beatProgress < formation.pixelsPerBeat) return;
     this.#beatProgress -= formation.pixelsPerBeat;
-    emit?.({ type: "formation-step", tick });
+    this.#loop.emit({ type: "formation-step", tick });
   }
 
-  /** Return a shot from the lowest enemy of a random column when due. */
-  fireIfDue(tick: number, random: RandomSource): Projectile | undefined {
+  /** Report the first surviving enemy touched by a player shot. */
+  private checkShot(event: {
+    shotId: number;
+    owner: "player" | "enemy";
+    x: number;
+    toY: number;
+  }): void {
+    if (event.owner !== "player") return;
+    const target = this.#enemies.find((enemy) =>
+      touchesEnemy({ x: event.x, y: event.toY }, enemy),
+    );
+    if (!target) return;
+    this.#loop.emit({
+      type: "impact-candidate",
+      shotId: event.shotId,
+      kind: "enemy",
+      enemyId: target.id,
+    });
+  }
+
+  /** Remove a confirmed target and report both defeat and updated survivor count. */
+  private destroyEnemy(enemyId: number, tick: number): void {
+    const index = this.#enemies.findIndex((enemy) => enemy.id === enemyId);
+    if (index < 0) return;
+    const [enemy] = this.#enemies.splice(index, 1);
+    if (!enemy) return;
+    this.#loop.emit({
+      type: "enemy-destroyed",
+      enemyType: enemy.type,
+      x: enemy.x,
+      y: enemy.y,
+      remaining: this.#enemies.length,
+      tick,
+    });
+    this.#loop.emit({
+      type: "enemy-count-changed",
+      count: this.#enemies.length,
+    });
+  }
+
+  /** Fire from the lowest enemy of a random occupied column when scheduled. */
+  private fireIfDue(tick: number, random: RandomSource): void {
     if (tick !== this.#nextFireTick || !this.#enemies.length) return;
     const candidates = lowestSurvivors(this.#enemies);
     const shooter = candidates[Math.floor(random() * candidates.length)];
-    if (!shooter)
+    if (!shooter) {
       throw new Error(
         "Expected a surviving shooter and random sample in [0, 1)",
       );
+    }
     const { minIntervalTicks, maxIntervalTicks } = fireTiming;
     // Include both ends of the interval. The wave reduction shifts the whole range
     // earlier while keeping the same amount of variation between shots.
@@ -157,6 +220,25 @@ export class EnemyFormation {
       minIntervalTicks -
       this.#difficulty.fireReduction +
       Math.floor(random() * intervalCount);
-    return { x: shooter.x, y: shooter.y + halfHeight, owner: "enemy" };
+    this.#loop.emit({
+      type: "enemy-shot-fired",
+      x: shooter.x,
+      y: shooter.y + halfHeight,
+    });
+  }
+
+  /** Emit a draw event for every surviving enemy in formation order. */
+  private emitDraw(tick: number, reducedMotion: boolean): void {
+    const animationTick = reducedMotion ? 0 : tick;
+    for (const enemy of this.#enemies) {
+      this.#loop.emit({
+        type: "draw-sprite",
+        layer: "enemy",
+        name: enemy.type,
+        x: enemy.x,
+        y: enemy.y,
+        tick: animationTick,
+      });
+    }
   }
 }

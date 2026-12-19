@@ -1,4 +1,4 @@
-import type { EnemyType } from "../entities/combat";
+import type { EnemyType } from "../events/types";
 
 // Distances are logical pixels. Movement uses fixed simulation ticks.
 const ticksPerSecond = 60;

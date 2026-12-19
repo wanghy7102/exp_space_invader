@@ -1,5 +1,22 @@
 import js from "@eslint/js";
 import ts from "typescript-eslint";
+const presentationImports = [
+  "phaser",
+  "phaser/*",
+  "**/scenes/*",
+  "**/rendering/*",
+  "**/ui/*",
+  "**/input/*",
+];
+const peerEntityImports = [
+  "BonusFlight",
+  "Bunker",
+  "EnemyFormation",
+  "Player",
+  "Projectiles",
+  "Score",
+].flatMap((name) => ["./" + name, "**/" + name, "**/" + name + ".*"]);
+
 export default [
   {
     ignores: [
@@ -25,19 +42,12 @@ export default [
     },
   },
   {
-    files: ["src/{game,systems,entities,config,utils}/**/*.ts"],
+    files: ["src/{events,game,entities,config,utils}/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
-          patterns: [
-            "phaser",
-            "phaser/*",
-            "**/scenes/*",
-            "**/rendering/*",
-            "**/ui/*",
-            "**/input/*",
-          ],
+          patterns: presentationImports,
         },
       ],
       "no-restricted-globals": [
@@ -50,7 +60,25 @@ export default [
     },
   },
   {
-    files: ["src/{game,systems}/**/*.ts"],
+    files: ["src/entities/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { group: [...presentationImports, "**/game/*"] },
+            {
+              group: peerEntityImports,
+              message:
+                "Entities only communicate through EventLoop events and shared types in src/events/types.ts.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/game/**/*.ts"],
     rules: {
       "@typescript-eslint/no-magic-numbers": [
         "warn",

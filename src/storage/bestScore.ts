@@ -1,3 +1,6 @@
+import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
+import type { GameEventLoop } from "../events/types";
+
 const storageKey = "space-invader.best-score";
 
 type ScoreStorage = Pick<Storage, "getItem" | "setItem">;
@@ -35,4 +38,22 @@ export function createBestScoreStore(openStorage: () => ScoreStorage) {
   }
 
   return { get: readBest, record };
+}
+
+/** Connect best-score persistence to session-boot and score-changed events. */
+export function connectBestScore(
+  loop: GameEventLoop,
+  openStorage: () => ScoreStorage,
+): Unsubscribe {
+  const store = createBestScoreStore(openStorage);
+  let lastEmitted = -1;
+  const emitBest = (best: number) => {
+    if (best === lastEmitted) return;
+    lastEmitted = best;
+    loop.emit({ type: "best-score-changed", best });
+  };
+  return combineUnsubscribes([
+    loop.on("session-boot", () => emitBest(store.get())),
+    loop.on("score-changed", ({ total }) => emitBest(store.record(total))),
+  ]);
 }

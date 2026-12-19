@@ -1,4 +1,11 @@
-import type { GameEvent } from "../entities/events";
+type CueName =
+  | "player-fired"
+  | "enemy-destroyed"
+  | "bunker-hit"
+  | "bonus-destroyed"
+  | "ship-hit"
+  | "extra-life"
+  | "game-over";
 
 export interface Note {
   wave: OscillatorType;
@@ -114,10 +121,7 @@ export const cues = {
       delaySeconds: 0.6,
     }),
   ],
-} as const satisfies Record<
-  Exclude<GameEvent["type"], "formation-step">,
-  readonly Note[]
->;
+} as const satisfies Record<CueName, readonly Note[]>;
 
 /** Build a short bass note for one step of the marching formation. */
 export function formationNote(frequencyHz: number): Note {

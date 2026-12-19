@@ -1,24 +1,47 @@
 # Finding your way around a frame
 
-Start at [Arcade.create](../src/scenes/Arcade.ts). It connects the following components and removes their listeners when Phaser shuts down the scene.
+Start at [Arcade.create](../src/scenes/Arcade.ts). It creates one [EventLoop](../src/events/EventLoop.ts), connects the simulation world, session, input, rendering, HUD, storage, and audio adapters to it, and unsubscribes all of them when Phaser shuts down the scene.
 
-1. [KeyboardController](../src/input/KeyboardController.ts) tracks held movement keys. A shot is a single press consumed on the next simulation tick. Mode changes clear pending inputs.
-2. [GameSession](../src/game/GameSession.ts) handles pause, retry and fixed time steps. A display frame can produce zero or several ticks. The time cap bounds catch-up work after a stall.
-3. The [Player entity](../src/entities/Player.ts) owns position, lives and respawn protection. Combat detects collisions, forwards the hit event when the player loses a life, and resolves game over and wave transitions. The formation returns a defeat event. Combat passes it to [Score](../src/entities/Score.ts). A bonus craft hit returns a destruction event and combat draws its payout before scheduling the next launch. Combat grants an earned extra life before processing incoming damage.
-4. [simulateTick](../src/systems/combat.ts) moves the player and calls the formation to march, checks the defense line, erodes cover through [Bunker](../src/entities/Bunker.ts), advances the [bonus flight](../src/entities/BonusFlight.ts) and resolves projectiles. When a shot destroys a bunker cell, combat forwards the hit event before it checks any other target. A lethal hit takes priority over moving to the next wave. Enemy shots begin moving on the next tick.
-5. Simulation events feed [pixel bursts](../src/rendering/PixelBursts.ts) and [synthesized audio](../src/audio/GameAudio.ts). Formation travel paces the bass notes. Pause freezes tick-driven visuals and cancels sound voices.
-6. [GameRenderer](../src/rendering/GameRenderer.ts) draws the resulting state. [GameHud](../src/ui/GameHud.ts) updates score, personal best, lives, wave, remaining targets and mode messages.
+## The event loop
 
-The scene records new personal bests through the [storage adapter](../src/storage/bestScore.ts). Combat stays independent of storage and Phaser.
+[EventLoop](../src/events/EventLoop.ts) is the sole router. It maintains two FIFO queues:
 
-## Where to change a rule
+1. **Reaction queue (`emit`)**: normal events emitted while handling an event. Always drains completely before the next phase runs.
+2. **Phase queue (`emitPhases`)**: ordered stage events queued for a tick or frame render. `clearPhases()` lets a tick abort early (for example, when the formation breaches the defense line).
 
-| Change                                                          | Start here                                                                           | Check                                                                              |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Adjust speed, row composition, hitbox dimensions or shot timing | [Gameplay configuration](../src/config/gameplay.ts)                                  | Speeds use pixels per tick. The defense line follows the top of the player hitbox. |
-| Change who can shoot                                            | [Formation](../src/entities/EnemyFormation.ts)                                       | Preserve uniform selection among occupied columns.                                 |
-| Change collision behavior                                       | [Projectiles](../src/systems/projectiles.ts)                                         | Test contact at the exact edge and simultaneous hits.                              |
-| Add an enemy type                                               | [Domain types](../src/entities/combat.ts) and [sprites](../src/rendering/sprites.ts) | The sprite table must cover every type, including types absent from a wave.        |
-| Add a control scheme                                            | [PlayerInput](../src/entities/combat.ts)                                             | Sample once per tick and clear on focus loss.                                      |
+A cycle guard stops runaway event loops immediately. All handlers return an unsubscribe callback so teardown is deterministic and safe even during dispatch.
 
-Keep browser APIs in adapters. The session injects randomness into combat. Starfield randomness uses an independent sequence so a visual change cannot change enemy fire.
+## Frame and tick flow
+
+1. [KeyboardController](../src/input/KeyboardController.ts) tracks held movement keys and consumes a fire press on the next tick. Mode changes emit `mode-changed` and clear pending input.
+2. [GameSession](../src/game/GameSession.ts) owns pause, retry, fixed 60 Hz time steps, and injected randomness. Each whole step emits `advance`.
+3. [TickScheduler](../src/game/TickScheduler.ts) handles `advance` and queues nine ordered phase events:
+   - `phase:move` — `Player`, `EnemyFormation` (emits `formation-moved`, `formation-step`, or `defense-breached`), and 4 `Bunker` instances (erode on `formation-moved`).
+   - `phase:player-fire` — `Player` emits `player-fire-requested`; `Projectiles` enforces one live player shot and emits `player-fired`.
+   - `phase:bonus-advance` — `BonusFlight` schedules, spawns, moves, or exits the bonus craft.
+   - `phase:player-shots` — `Projectiles` moves player shots and emits `shot-swept`; `Bunker` instances, `EnemyFormation`, and `BonusFlight` emit `impact-candidate`.
+   - `phase:resolve-player-shots` — [ImpactResolver](../src/game/ImpactResolver.ts) picks one winning hit per shot (earliest bunker cell, then enemy, then bonus) so any earned extra life resolves before enemy shots move.
+   - `phase:enemy-shots` — `Projectiles` moves enemy shots and emits `shot-swept`; `Bunker` instances and `Player` emit `impact-candidate`.
+   - `phase:resolve-enemy-shots` — [ImpactResolver](../src/game/ImpactResolver.ts) picks one winning hit per shot (earliest bunker cell, then player).
+   - `phase:cleanup-shots` — `Projectiles` discards offscreen shots.
+   - `phase:finalize` — [TickScheduler](../src/game/TickScheduler.ts) gives loss priority over wave clear, emits `game-over` or `wave-started`, or emits `enemy-fire-phase`.
+4. **Rendering** is also event-driven. The scene emits `render-requested`, and `TickScheduler` queues `render:begin`, `render:entities`, and `render:end`. Entities and [PixelBursts](../src/rendering/PixelBursts.ts) emit Phaser-free `draw-*` events, and [GameRenderer](../src/rendering/GameRenderer.ts) flushes them in fixed M3 layer order.
+5. **HUD, storage, and audio** subscribe directly to events: [GameHud](../src/ui/GameHud.ts) updates DOM text on state events, [bestScore](../src/storage/bestScore.ts) persists new personal bests on `score-changed`, and [GameAudio](../src/audio/GameAudio.ts) drives Web Audio cues and the bonus hum from `bonus-spawned` / `bonus-exited` / `bonus-destroyed` events.
+
+## Entity boundaries
+
+Entities only **handle events** and **emit events**. They have no `advance()` methods, no peer imports (not even types), and no shared mutable `Run` object. [createWorld](../src/game/createWorld.ts) wires `TickScheduler`, `ImpactResolver`, `Player`, `EnemyFormation`, four independent `Bunker` instances (`id` `0`–`3`), `BonusFlight`, `Projectiles`, and `Score` onto the loop.
+
+| Change                                                  | Start here                                          |
+| ------------------------------------------------------- | --------------------------------------------------- |
+| Inspect or extend event contracts                       | [Event types](../src/events/types.ts)               |
+| Adjust speed, formation layout, or hitboxes             | [Gameplay configuration](../src/config/gameplay.ts) |
+| Change tick phase order or loss vs. wave-clear priority | [TickScheduler](../src/game/TickScheduler.ts)       |
+| Change collision priority or earliest-cover selection   | [ImpactResolver](../src/game/ImpactResolver.ts)     |
+| Change who can fire or how the formation moves          | [EnemyFormation](../src/entities/EnemyFormation.ts) |
+| Change how cover erodes or loses cells                  | [Bunker](../src/entities/Bunker.ts)                 |
+| Change UFO launch, movement, or payout RNG order        | [BonusFlight](../src/entities/BonusFlight.ts)       |
+| Change shot limits or sweep bounds                      | [Projectiles](../src/entities/Projectiles.ts)       |
+| Add a control scheme                                    | [PlayerInput](../src/events/types.ts)               |
+
+The domain (`events`, `game`, `entities`, `config`, `utils`) stays independent of storage, Phaser, DOM, and wall-clock time. The session injects gameplay randomness; the starfield uses a separate random sequence.

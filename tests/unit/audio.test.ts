@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GameAudio } from "../../src/audio/GameAudio";
+import { EventLoop } from "../../src/events/EventLoop";
+import type { GameEventMap } from "../../src/events/types";
 
 /** Capture audio scheduling calls without requiring an audio device. */
 function makeFakeContext() {
@@ -62,21 +64,18 @@ function gainNode() {
 describe("GameAudio", () => {
   it("defers audio until a gesture and dispatches shots and bass cues", async () => {
     const { openContext, context, oscillators } = makeFakeContext();
+    const loop = new EventLoop<GameEventMap>();
     const audio = new GameAudio(openContext);
-    audio.handleModeChange("playing");
-    audio.handleGameEvents([{ type: "player-fired", x: 50, y: 400 }], false);
+    audio.connect(loop);
+    loop.emit({ type: "mode-changed", mode: "playing" });
+    loop.emit({ type: "player-fired", x: 50, y: 400 });
     expect(openContext).not.toHaveBeenCalled();
 
     await audio.unlock();
     expect(context.resume).toHaveBeenCalledOnce();
-    audio.handleGameEvents(
-      [
-        { type: "player-fired", x: 50, y: 400 },
-        { type: "formation-step", tick: 8 },
-        { type: "formation-step", tick: 12 },
-      ],
-      false,
-    );
+    loop.emit({ type: "player-fired", x: 50, y: 400 });
+    loop.emit({ type: "formation-step", tick: 8 });
+    loop.emit({ type: "formation-step", tick: 12 });
     expect(oscillators[0]?.frequency.setValueAtTime).toHaveBeenCalledWith(
       780,
       0,
@@ -94,56 +93,61 @@ describe("GameAudio", () => {
 
   it("maintains one bonus hum and clears voices on pause, restart and mute", async () => {
     const { openContext, oscillators } = makeFakeContext();
+    const loop = new EventLoop<GameEventMap>();
     const audio = new GameAudio(openContext);
+    audio.connect(loop);
     await audio.unlock();
-    audio.handleModeChange("playing");
-    audio.handleGameEvents([], true);
-    audio.handleGameEvents([], true);
+    loop.emit({ type: "mode-changed", mode: "playing" });
+    loop.emit({ type: "bonus-spawned", x: -20, y: 76, direction: 1 });
+    loop.emit({ type: "bonus-spawned", x: -20, y: 76, direction: 1 });
     expect(oscillators).toHaveLength(2);
 
-    audio.handleModeChange("paused");
+    loop.emit({ type: "mode-changed", mode: "paused" });
     expect(oscillators[0]?.disconnect).toHaveBeenCalledOnce();
     expect(oscillators[1]?.disconnect).toHaveBeenCalledOnce();
-    audio.handleGameEvents([{ type: "formation-step", tick: 8 }], true);
+    loop.emit({ type: "formation-step", tick: 8 });
     expect(oscillators).toHaveLength(2);
 
-    audio.handleModeChange("playing");
+    loop.emit({ type: "mode-changed", mode: "playing" });
     expect(oscillators).toHaveLength(4);
-    audio.handleModeChange("lost");
-    audio.handleModeChange("playing");
+    loop.emit({ type: "mode-changed", mode: "lost" });
+    loop.emit({ type: "mode-changed", mode: "playing" });
     expect(oscillators[2]?.disconnect).toHaveBeenCalledOnce();
     expect(oscillators[3]?.disconnect).toHaveBeenCalledOnce();
 
-    audio.handleGameEvents([{ type: "extra-life", tick: 12 }], false);
+    loop.emit({ type: "extra-life", tick: 12 });
     expect(oscillators).toHaveLength(7);
     audio.setMuted(true);
     for (const voice of oscillators.slice(4)) {
       expect(voice.stop).toHaveBeenCalledTimes(2);
       expect(voice.disconnect).toHaveBeenCalledOnce();
     }
-    audio.handleGameEvents([{ type: "player-fired", x: 50, y: 400 }], false);
+    loop.emit({ type: "player-fired", x: 50, y: 400 });
     expect(oscillators).toHaveLength(7);
   });
 
   it("lets the defeat melody ring until retry and restarts the bass", async () => {
     const { openContext, context, oscillators } = makeFakeContext();
+    const loop = new EventLoop<GameEventMap>();
     const audio = new GameAudio(openContext);
+    audio.connect(loop);
     await audio.unlock();
-    audio.handleModeChange("playing");
-    audio.handleGameEvents([{ type: "formation-step", tick: 8 }], true);
-    audio.handleGameEvents([{ type: "game-over", tick: 10 }], true);
-    audio.handleModeChange("lost");
+    loop.emit({ type: "mode-changed", mode: "playing" });
+    loop.emit({ type: "bonus-spawned", x: -20, y: 76, direction: 1 });
+    loop.emit({ type: "formation-step", tick: 8 });
+    loop.emit({ type: "game-over", tick: 10 });
+    loop.emit({ type: "mode-changed", mode: "lost" });
 
     expect(oscillators).toHaveLength(6);
     expect(oscillators[0]?.disconnect).toHaveBeenCalledOnce();
     expect(oscillators[3]?.disconnect).not.toHaveBeenCalled();
-    audio.handleGameEvents([{ type: "formation-step", tick: 11 }], false);
+    loop.emit({ type: "formation-step", tick: 11 });
     expect(oscillators).toHaveLength(6);
 
     // A retry cancels the queued finale and starts from the first bass note again.
-    audio.handleModeChange("playing");
+    loop.emit({ type: "mode-changed", mode: "playing" });
     expect(oscillators[3]?.disconnect).toHaveBeenCalledOnce();
-    audio.handleGameEvents([{ type: "formation-step", tick: 1 }], false);
+    loop.emit({ type: "formation-step", tick: 1 });
     expect(oscillators[6]?.frequency.setValueAtTime).toHaveBeenCalledWith(
       55,
       0,
