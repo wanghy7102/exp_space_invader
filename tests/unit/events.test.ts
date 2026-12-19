@@ -40,10 +40,10 @@ it("reports the impact and game over once on the final life", () => {
 
 it("reports the scoring impact and extra life across a wave boundary", () => {
   const run = createRun();
-  run.formation = new EnemyFormation(run.wave, run.tick, [
+  run.formation = new EnemyFormation(run.wave, run.tick, run.score, [
     { type: "scout", x: 240, y: 104 },
   ]);
-  run.score = 1490;
+  run.score.add(1490);
   run.projectiles.push({ owner: "player", x: 240, y: 114 });
   expect(tick(run)).toMatchObject([
     { type: "enemy-destroyed", y: 104 },
@@ -59,6 +59,7 @@ it("emits formation notes sooner when fewer enemies remain", () => {
     run.formation = new EnemyFormation(
       run.wave,
       run.tick,
+      run.score,
       run.formation.enemies.slice(0, survivors),
     );
     while (run.tick < 60) {

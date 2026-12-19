@@ -47,6 +47,8 @@ it("restarts seeded play without extra transitions or stale shots", () => {
     session.startOrResume();
     expect(session.run.projectiles).toHaveLength(0);
     expect(session.run.player.lives).toBe(3);
+    expect(session.run.score.total).toBe(0);
+    session.run.score.add(40);
     putPlayerOnLastLife(session.run);
     const defeatTick = session.run.tick + 1;
     session.run.projectiles.push({

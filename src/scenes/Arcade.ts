@@ -119,7 +119,7 @@ function createHudUpdater(hud: GameHud) {
   const bestScore = createBestScoreStore(() => window.localStorage);
   let best = bestScore.get();
   return (run: Run) => {
-    if (run.score > best) best = bestScore.record(run.score);
+    if (run.score.total > best) best = bestScore.record(run.score.total);
     hud.update(run, best);
   };
 }
