@@ -1,7 +1,7 @@
 import { field } from "../config/display";
 import { player as rules } from "../config/gameplay";
 
-type HitOutcome = "absorbed" | "respawned" | "defeated";
+import type { ShipHit } from "./events";
 
 /** Own the ship's position, lives, and respawn protection for one run. */
 export class Player {
@@ -36,15 +36,15 @@ export class Player {
     return tick < this.#protectedUntilTick;
   }
 
-  /** Apply an incoming hit and report the result to the combat system. */
-  takeHit(tick: number): HitOutcome {
-    if (this.#lives === 0 || this.isProtected(tick)) return "absorbed";
+  /** Apply an incoming hit and return a ShipHit event only if it costs a life. */
+  takeHit(tick: number): ShipHit | undefined {
+    if (this.#lives === 0 || this.isProtected(tick)) return;
     this.#lives--;
-    if (this.#lives === 0) return "defeated";
-
-    // The deadline is exclusive. It also blocks any other hits in this tick.
-    this.#protectedUntilTick = tick + rules.respawnProtectionTicks;
-    return "respawned";
+    if (this.#lives > 0) {
+      // The deadline is exclusive. It also blocks any other hits in this tick.
+      this.#protectedUntilTick = tick + rules.respawnProtectionTicks;
+    }
+    return { type: "ship-hit", x: this.x, y: this.y };
   }
 
   /** Add a life awarded by the scoring system. */

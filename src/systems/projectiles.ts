@@ -49,10 +49,11 @@ function hitPlayer(run: Run, shot: Projectile, emit?: EventSink) {
   const { player } = run;
   if (!hits(shot, player, playerSize)) return false;
   if (run.status === "lost") return true;
-  const outcome = player.takeHit(run.tick);
-  if (outcome === "absorbed") return true;
-  emit?.({ type: "ship-hit", x: player.x, y: player.y });
-  if (outcome === "defeated") run.status = "lost";
+  const hit = player.takeHit(run.tick);
+  if (!hit) return true;
+  const finalLifeLost = player.lives === 0;
+  emit?.(hit);
+  if (finalLifeLost) run.status = "lost";
   return true;
 }
 
