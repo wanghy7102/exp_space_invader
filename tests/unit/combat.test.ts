@@ -1,6 +1,6 @@
+import { putPlayerOnLastLife, readRunState } from "../fixtures/player";
 import { expect, it } from "vitest";
 import { createRun, simulateTick } from "../../src/systems/combat";
-import { player } from "../../src/config/gameplay";
 import { createBunkers } from "../../src/systems/bunkers";
 import { createFormation, waveDifficulty } from "../../src/systems/formation";
 
@@ -15,7 +15,7 @@ it("moves while firing and limits player shots and travel", () => {
         expect(run.projectiles[0]).toMatchObject({ owner: "player", x: 244 });
       expect(run.projectiles.length).toBeLessThanOrEqual(1);
     }
-    expect(run.playerX).toBe(direction === 1 ? 460 : 20);
+    expect(run.player.x).toBe(direction === 1 ? 460 : 20);
   }
 });
 it("descends once on reversal and accelerates as enemies fall", () => {
@@ -45,8 +45,9 @@ it("fires from the lowest survivor in a chosen column", () => {
     { x: shooter.x, y: shooter.y + 12, owner: "enemy" },
   ]);
 });
+/** Place an enemy shot where the next tick will register contact with the ship. */
 function enemyHit(run: ReturnType<typeof createRun>) {
-  run.projectiles.push({ owner: "enemy", x: run.playerX, y: player.centerY });
+  run.projectiles.push({ owner: "enemy", x: run.player.x, y: run.player.y });
 }
 
 it("protects the respawn until exactly two seconds of active ticks have elapsed", () => {
@@ -55,29 +56,31 @@ it("protects the respawn until exactly two seconds of active ticks have elapsed"
   enemyHit(run);
   enemyHit(run);
   simulateTick(run, idle, () => 0);
-  expect(run.lives).toBe(2);
-  expect(run.protectedUntilTick - run.tick).toBe(120);
-  run.tick = run.protectedUntilTick - 2;
+  expect(run.player.lives).toBe(2);
+  const hitTick = run.tick;
+  expect(run.player.isProtected(hitTick + 119)).toBe(true);
+  expect(run.player.isProtected(hitTick + 120)).toBe(false);
+  run.tick = hitTick + 118;
   enemyHit(run);
   simulateTick(run, idle, () => 0);
-  expect(run.lives).toBe(2);
+  expect(run.player.lives).toBe(2);
   enemyHit(run);
   simulateTick(run, idle, () => 0);
-  expect(run.lives).toBe(1);
+  expect(run.player.lives).toBe(1);
 });
 
 it("ends on the last hit, freezes, and resets cleanly", () => {
   const run = createRun();
-  run.lives = 1;
+  putPlayerOnLastLife(run);
   enemyHit(run);
   simulateTick(run, idle, () => 0);
   expect(run.status).toBe("lost");
-  expect(run.lives).toBe(0);
-  const snapshot = structuredClone(run);
+  expect(run.player.lives).toBe(0);
+  const snapshot = structuredClone(readRunState(run));
   simulateTick(run, { direction: 1, fire: true }, () => 0);
-  expect(run).toEqual(snapshot);
+  expect(readRunState(run)).toEqual(snapshot);
   expect(createRun()).toMatchObject({
-    lives: 3,
+    player: { lives: 3 },
     wave: 1,
     score: 0,
     projectiles: [],
@@ -86,14 +89,16 @@ it("ends on the last hit, freezes, and resets cleanly", () => {
 it("ends on a defense line breach", () => {
   const run = createRun();
   run.enemies = [{ x: 464, y: 550, type: "fighter" }];
-  run.protectedUntilTick = 100;
+  run.player.takeHit(run.tick);
+  expect(run.player.isProtected(run.tick + 1)).toBe(true);
   simulateTick(run, idle, () => 0);
   expect(run.status).toBe("lost");
 });
 it("retains lives and points, clears shots and rebuilds shields on the next wave", () => {
   const run = createRun();
   run.bunkers[0]?.cells.pop();
-  run.lives = 2;
+  run.player.takeHit(run.tick);
+  const ship = run.player;
   run.score = 40;
   run.enemies = [{ x: 240, y: 520, type: "scout" }];
   run.projectiles.push({ owner: "enemy", x: 200, y: 100 });
@@ -104,9 +109,11 @@ it("retains lives and points, clears shots and rebuilds shields on the next wave
     status: "playing",
     wave: 2,
     score: 50,
-    lives: 2,
+    player: { lives: 2 },
     projectiles: [],
   });
+  expect(run.player).toBe(ship);
+  expect(run.player.isProtected(run.tick)).toBe(true);
   expect(run.enemies).toEqual(createFormation(2));
   expect(run.bunkers).toEqual(createBunkers());
 });
@@ -129,7 +136,7 @@ it("increases wave difficulty up to a playable cap", () => {
 
 it("resolves simultaneous final kill and player death as a loss", () => {
   const run = createRun();
-  run.lives = 1;
+  putPlayerOnLastLife(run);
   run.enemies = [{ type: "commander", x: 240, y: 104 }];
   run.projectiles = [
     { owner: "enemy", x: 240, y: 566 },
@@ -169,7 +176,7 @@ it.each([
 
 it("awards the threshold life before an incoming hit on the same tick", () => {
   const run = createRun();
-  run.lives = 1;
+  putPlayerOnLastLife(run);
   run.score = 1490;
   run.enemies = [{ x: 240, y: 104, type: "scout" }];
   enemyHit(run);
@@ -177,7 +184,7 @@ it("awards the threshold life before an incoming hit on the same tick", () => {
   simulateTick(run, idle, () => 0);
   expect(run).toMatchObject({
     status: "playing",
-    lives: 1,
+    player: { lives: 1 },
     score: 1500,
     wave: 2,
   });

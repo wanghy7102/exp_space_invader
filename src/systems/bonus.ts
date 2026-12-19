@@ -6,7 +6,7 @@ import type { RandomSource } from "../utils/random";
 import { awardPoints } from "./scoring";
 
 type BonusFlight = Pick<Run, "tick" | "bonus" | "nextBonusTick">;
-type BonusScore = BonusFlight & Pick<Run, "score" | "lives">;
+type BonusScore = BonusFlight & Pick<Run, "score" | "player">;
 
 const rightwardFlightChance = 0.5;
 const halfWidth = bonusCraft.width / 2;
