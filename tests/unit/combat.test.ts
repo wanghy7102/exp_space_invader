@@ -11,7 +11,7 @@ import {
 const idle = { direction: 0, fire: false };
 it("moves while firing and limits player shots and travel", () => {
   const run = createRun();
-  run.formation = new EnemyFormation(run.wave, 10000, run.score);
+  run.formation = new EnemyFormation(run.wave, 10000);
   for (const direction of [1, -1]) {
     for (let i = 0; i < 120; i++) {
       simulateTick(run, { direction, fire: true }, () => 0.5);
@@ -28,12 +28,7 @@ it("descends once on reversal and accelerates as enemies fall", () => {
   const corner = startingEnemies[7];
   if (!corner) throw new Error("Missing top right enemy");
   corner.x = 464;
-  run.formation = new EnemyFormation(
-    run.wave,
-    run.tick,
-    run.score,
-    startingEnemies,
-  );
+  run.formation = new EnemyFormation(run.wave, run.tick, startingEnemies);
   const edge = run.formation.enemies[7];
   if (!edge) throw new Error("Missing top right enemy");
   simulateTick(run, idle, () => 0);
@@ -69,7 +64,7 @@ function enemyHit(run: ReturnType<typeof createRun>) {
 
 it("protects the respawn until exactly two seconds of active ticks have elapsed", () => {
   const run = createRun();
-  run.formation = new EnemyFormation(run.wave, 10000, run.score);
+  run.formation = new EnemyFormation(run.wave, 10000);
   enemyHit(run);
   enemyHit(run);
   simulateTick(run, idle, () => 0);
@@ -105,7 +100,7 @@ it("ends on the last hit, freezes, and resets cleanly", () => {
 });
 it("ends on a defense line breach", () => {
   const run = createRun();
-  run.formation = new EnemyFormation(run.wave, run.tick, run.score, [
+  run.formation = new EnemyFormation(run.wave, run.tick, [
     { x: 464, y: 550, type: "fighter" },
   ]);
   run.player.takeHit(run.tick);
@@ -119,7 +114,7 @@ it("retains lives and points, clears shots and rebuilds shields on the next wave
   run.player.takeHit(run.tick);
   const ship = run.player;
   run.score.add(40);
-  run.formation = new EnemyFormation(run.wave, run.tick, run.score, [
+  run.formation = new EnemyFormation(run.wave, run.tick, [
     { x: 240, y: 520, type: "scout" },
   ]);
   run.projectiles.push({ owner: "enemy", x: 200, y: 100 });
@@ -136,12 +131,22 @@ it("retains lives and points, clears shots and rebuilds shields on the next wave
   expect(run.player).toBe(ship);
   expect(run.player.isProtected(run.tick)).toBe(true);
   expect(run.formation.enemies).toEqual(
-    new EnemyFormation(2, run.tick, run.score).enemies,
+    new EnemyFormation(2, run.tick).enemies,
   );
   expect(run.bunkers.map((bunker) => bunker.cells)).toEqual(
     createBunkers().map((bunker) => bunker.cells),
   );
-  run.formation.defeatFirstHit((enemy) => enemy.type === "commander");
+  const commander = run.formation.enemies.find(
+    (enemy) => enemy.type === "commander",
+  );
+  if (!commander) throw new Error("Missing wave two commander");
+  // Put the shot one movement step below the target so combat scores the hit.
+  run.projectiles.push({
+    x: commander.x,
+    y: commander.y + 10,
+    owner: "player",
+  });
+  simulateTick(run, idle, () => 0);
   expect(run.score.total).toBe(80);
 });
 
@@ -154,7 +159,7 @@ it("increases wave difficulty up to a playable cap", () => {
   expect(waveDifficulty(500)).toEqual(waveDifficulty(501));
   const run = createRun();
   run.wave = 500;
-  run.formation = new EnemyFormation(run.wave, run.tick, run.score);
+  run.formation = new EnemyFormation(run.wave, run.tick);
   run.tick = run.formation.nextFireTick - 1;
   simulateTick(run, idle, () => 0);
   expect(run.status).toBe("playing");
@@ -164,7 +169,7 @@ it("increases wave difficulty up to a playable cap", () => {
 it("resolves simultaneous final kill and player death as a loss", () => {
   const run = createRun();
   putPlayerOnLastLife(run);
-  run.formation = new EnemyFormation(run.wave, run.tick, run.score, [
+  run.formation = new EnemyFormation(run.wave, run.tick, [
     { type: "commander", x: 240, y: 104 },
   ]);
   run.projectiles = [
@@ -207,7 +212,7 @@ it("awards the threshold life before an incoming hit on the same tick", () => {
   const run = createRun();
   putPlayerOnLastLife(run);
   run.score.add(1490);
-  run.formation = new EnemyFormation(run.wave, run.tick, run.score, [
+  run.formation = new EnemyFormation(run.wave, run.tick, [
     { x: 240, y: 104, type: "scout" },
   ]);
   enemyHit(run);

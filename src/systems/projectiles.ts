@@ -37,9 +37,9 @@ function hitFormation(run: Run, shot: Projectile, emit?: EventSink) {
     hits(shot, enemy, enemySize),
   );
   if (!defeated) return false;
-  const { enemy, earnedLife } = defeated;
+  const earnedLife = run.score.handleEnemyDefeated(defeated);
   if (earnedLife) run.player.grantLife();
-  emit?.({ type: "enemy-destroyed", x: enemy.x, y: enemy.y });
+  emit?.({ type: "enemy-destroyed", x: defeated.x, y: defeated.y });
   if (earnedLife) emit?.({ type: "extra-life", tick: run.tick });
   return true;
 }

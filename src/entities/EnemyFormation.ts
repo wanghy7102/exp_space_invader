@@ -1,5 +1,4 @@
-import type { Score } from "./Score";
-import type { EventSink } from "./events";
+import type { EnemyDefeated, EventSink } from "./events";
 import { field } from "../config/display";
 import {
   enemy as enemySize,
@@ -62,11 +61,10 @@ export class EnemyFormation {
   #beatProgress = 0;
   #nextFireTick: number;
 
-  /** Create a formation that records kills in the injected run score. */
+  /** Create a formation for a wave, copying any supplied enemy layout. */
   constructor(
     wave: number,
     startTick: number,
-    private readonly score: Score,
     enemies?: readonly Readonly<Enemy>[],
   ) {
     this.#difficulty = waveDifficulty(wave);
@@ -87,15 +85,20 @@ export class EnemyFormation {
     return this.#nextFireTick;
   }
 
-  /** Defeat and score the first matching enemy, reporting any extra life earned. */
+  /** Remove the first matching enemy and return its defeat event. */
   defeatFirstHit(
     matches: (enemy: Readonly<Enemy>) => boolean,
-  ): { enemy: Enemy; earnedLife: boolean } | undefined {
+  ): EnemyDefeated | undefined {
     const index = this.#enemies.findIndex(matches);
     if (index < 0) return;
     const [enemy] = this.#enemies.splice(index, 1);
     if (!enemy) return;
-    return { enemy, earnedLife: this.score.recordKill(enemy.type) };
+    return {
+      type: "enemy-defeated",
+      enemyType: enemy.type,
+      x: enemy.x,
+      y: enemy.y,
+    };
   }
 
   /** Move the formation and report whether it reached the defense line. */
