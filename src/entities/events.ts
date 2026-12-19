@@ -1,14 +1,14 @@
 import type { EnemyType, Point } from "./combat";
 
 type ImpactEvent =
-  | "player-fired"
-  | "enemy-destroyed"
-  | "ship-hit"
-  | "bonus-destroyed"
-  | "bunker-hit";
+  "player-fired" | "enemy-destroyed" | "ship-hit" | "bunker-hit";
 type TickEvent = "extra-life" | "game-over" | "formation-step";
 
+/** Report a bonus craft hit at the craft's center in logical pixels. */
+export type BonusDestroyed = Point & { type: "bonus-destroyed" };
+
 export type GameEvent =
+  | BonusDestroyed
   | { [Type in ImpactEvent]: Point & { type: Type } }[ImpactEvent]
   | { [Type in TickEvent]: { type: Type; tick: number } }[TickEvent];
 

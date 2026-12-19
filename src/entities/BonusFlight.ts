@@ -1,6 +1,7 @@
 import { field } from "../config/display";
 import { bonusCraft } from "../config/scoring";
 import type { BonusCraft, Point } from "./combat";
+import type { BonusDestroyed } from "./events";
 import { randomInteger, type RandomSource } from "../utils/random";
 
 const rightwardFlightChance = 0.5;
@@ -38,36 +39,34 @@ export class BonusFlight {
   /** Spawn or move the craft and reschedule a flight that exits the field. */
   advance(tick: number, random: RandomSource) {
     if (!this.#craft) {
-      if (this.#nextSpawnTick <= 0) this.schedule(tick, random);
+      if (this.#nextSpawnTick <= 0) this.scheduleNext(tick, random);
       if (tick >= this.#nextSpawnTick) this.#craft = launchBonus(random);
       return;
     }
     this.#craft.x += this.#craft.direction * bonusCraft.speedPerTick;
     if (this.#craft.x <= leftEdge || this.#craft.x >= rightEdge) {
-      this.destroy(tick, random);
+      this.#craft = null;
+      this.scheduleNext(tick, random);
     }
   }
 
-  /** Return the craft if the projectile center touches its hitbox. */
-  targetAt(point: Point): Readonly<BonusCraft> | null {
+  /** Remove a hit craft and return its destruction event, leaving scheduling to the next step. */
+  destroyOnHit(point: Point): BonusDestroyed | undefined {
     const craft = this.#craft;
-    if (!craft) return null;
+    if (!craft) return;
     if (
       Math.abs(point.x - craft.x) > halfWidth ||
       Math.abs(point.y - craft.y) > halfHeight
     )
-      return null;
-    return craft;
-  }
+      return;
 
-  /** Clear the active craft and schedule the next flight. */
-  destroy(tick: number, random: RandomSource) {
     this.#craft = null;
-    this.schedule(tick, random);
+    this.#nextSpawnTick = 0;
+    return { type: "bonus-destroyed", x: craft.x, y: craft.y };
   }
 
-  /** Choose a launch delay in simulation ticks, including both bounds. */
-  private schedule(tick: number, random: RandomSource) {
+  /** Schedule a launch after an inclusive random delay in simulation ticks. */
+  scheduleNext(tick: number, random: RandomSource) {
     this.#nextSpawnTick =
       tick +
       randomInteger(bonusCraft.minDelayTicks, bonusCraft.maxDelayTicks, random);
