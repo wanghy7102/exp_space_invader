@@ -5,7 +5,7 @@ Start at [Arcade.create](../src/scenes/Arcade.ts). It connects the following com
 1. [KeyboardController](../src/input/KeyboardController.ts) tracks held movement keys. A shot is a single press consumed on the next simulation tick. Mode changes clear pending inputs.
 2. [GameSession](../src/game/GameSession.ts) handles pause, retry and fixed time steps. A display frame can produce zero or several ticks. The time cap bounds catch-up work after a stall.
 3. The [Player entity](../src/entities/Player.ts) owns position, lives and respawn protection. Combat detects collisions and applies hits, then resolves game over and wave transitions. Scoring grants extra lives through the player.
-4. [simulateTick](../src/systems/combat.ts) moves the player and calls the formation to march, checks the defense line, erodes cover, advances the bonus flight and resolves projectiles. A lethal hit takes priority over moving to the next wave. Enemy shots begin moving on the next tick.
+4. [simulateTick](../src/systems/combat.ts) moves the player and calls the formation to march, checks the defense line, erodes cover through [Bunker](../src/entities/Bunker.ts), advances the bonus flight and resolves projectiles. A lethal hit takes priority over moving to the next wave. Enemy shots begin moving on the next tick.
 5. Simulation events feed [pixel bursts](../src/rendering/PixelBursts.ts) and [synthesized audio](../src/audio/GameAudio.ts). Formation travel paces the bass notes. Pause freezes tick-driven visuals and cancels sound voices.
 6. [GameRenderer](../src/rendering/GameRenderer.ts) draws the resulting state. [GameHud](../src/ui/GameHud.ts) updates score, personal best, lives, wave, remaining targets and mode messages.
 
