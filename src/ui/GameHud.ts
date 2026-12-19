@@ -56,7 +56,7 @@ export class GameHud {
   }
   /** Refresh the visible score, best, ships, wave, and target count. */
   update(run: Run, bestScore: number) {
-    updateText(this.targets, run.enemies.length + " LEFT");
+    updateText(this.targets, run.formation.enemies.length + " LEFT");
     updateText(this.score, String(run.score));
     updateText(this.best, String(bestScore));
     updateText(this.lives, String(run.player.lives));

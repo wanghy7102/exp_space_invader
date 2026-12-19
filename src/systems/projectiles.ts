@@ -34,9 +34,9 @@ function hits(
 
 /** Remove and score the first enemy hit by the player shot. */
 function hitFormation(run: Run, shot: Projectile, emit?: EventSink) {
-  const index = run.enemies.findIndex((enemy) => hits(shot, enemy, enemySize));
-  if (index === -1) return false;
-  const [defeated] = run.enemies.splice(index, 1);
+  const defeated = run.formation.removeFirstHit((enemy) =>
+    hits(shot, enemy, enemySize),
+  );
   if (!defeated) return false;
   const earnedLife = awardEnemyKill(run, defeated.type);
   emit?.({ type: "enemy-destroyed", x: defeated.x, y: defeated.y });

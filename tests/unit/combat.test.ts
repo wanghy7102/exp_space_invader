@@ -2,12 +2,15 @@ import { putPlayerOnLastLife, readRunState } from "../fixtures/player";
 import { expect, it } from "vitest";
 import { createRun, simulateTick } from "../../src/systems/combat";
 import { createBunkers } from "../../src/systems/bunkers";
-import { createFormation, waveDifficulty } from "../../src/systems/formation";
+import {
+  EnemyFormation,
+  waveDifficulty,
+} from "../../src/entities/EnemyFormation";
 
 const idle = { direction: 0, fire: false };
 it("moves while firing and limits player shots and travel", () => {
   const run = createRun();
-  run.nextEnemyFireTick = Infinity;
+  run.formation = new EnemyFormation(run.wave, 10000);
   for (const direction of [1, -1]) {
     for (let i = 0; i < 120; i++) {
       simulateTick(run, { direction, fire: true }, () => 0.5);
@@ -20,26 +23,34 @@ it("moves while firing and limits player shots and travel", () => {
 });
 it("descends once on reversal and accelerates as enemies fall", () => {
   const run = createRun();
-  const edge = run.enemies[7];
+  const startingEnemies = run.formation.enemies.map((enemy) => ({ ...enemy }));
+  const corner = startingEnemies[7];
+  if (!corner) throw new Error("Missing top right enemy");
+  corner.x = 464;
+  run.formation = new EnemyFormation(run.wave, run.tick, startingEnemies);
+  const edge = run.formation.enemies[7];
   if (!edge) throw new Error("Missing top right enemy");
-  edge.x = 464;
   simulateTick(run, idle, () => 0);
   expect(edge.y).toBe(122);
-  expect(run.enemies[0]?.y).toBe(122);
+  expect(run.formation.enemies[0]?.y).toBe(122);
   simulateTick(run, idle, () => 0);
   const speed = 464 - edge.x;
   expect(speed).toBeGreaterThan(0);
   expect(edge.y).toBe(122);
-  run.enemies = [edge];
+  while (run.formation.removeFirstHit((enemy) => enemy !== edge)) {
+    // Leave only the edge enemy so the next tick uses a faster pace.
+  }
   const x = edge.x;
   simulateTick(run, idle, () => 0);
   expect(x - edge.x).toBeGreaterThan(speed);
 });
 it("fires from the lowest survivor in a chosen column", () => {
   const run = createRun();
-  run.enemies.pop();
+  run.formation.removeFirstHit(
+    (enemy) => enemy === run.formation.enemies.at(-1),
+  );
   for (let i = 0; i < 72; i++) simulateTick(run, idle, () => 0.99);
-  const shooter = run.enemies[31];
+  const shooter = run.formation.enemies[31];
   if (!shooter) throw new Error("Missing lowest surviving shooter");
   expect(run.projectiles).toEqual([
     { x: shooter.x, y: shooter.y + 12, owner: "enemy" },
@@ -52,7 +63,7 @@ function enemyHit(run: ReturnType<typeof createRun>) {
 
 it("protects the respawn until exactly two seconds of active ticks have elapsed", () => {
   const run = createRun();
-  run.nextEnemyFireTick = Infinity;
+  run.formation = new EnemyFormation(run.wave, 10000);
   enemyHit(run);
   enemyHit(run);
   simulateTick(run, idle, () => 0);
@@ -88,7 +99,9 @@ it("ends on the last hit, freezes, and resets cleanly", () => {
 });
 it("ends on a defense line breach", () => {
   const run = createRun();
-  run.enemies = [{ x: 464, y: 550, type: "fighter" }];
+  run.formation = new EnemyFormation(run.wave, run.tick, [
+    { x: 464, y: 550, type: "fighter" },
+  ]);
   run.player.takeHit(run.tick);
   expect(run.player.isProtected(run.tick + 1)).toBe(true);
   simulateTick(run, idle, () => 0);
@@ -100,7 +113,9 @@ it("retains lives and points, clears shots and rebuilds shields on the next wave
   run.player.takeHit(run.tick);
   const ship = run.player;
   run.score = 40;
-  run.enemies = [{ x: 240, y: 520, type: "scout" }];
+  run.formation = new EnemyFormation(run.wave, run.tick, [
+    { x: 240, y: 520, type: "scout" },
+  ]);
   run.projectiles.push({ owner: "enemy", x: 200, y: 100 });
   simulateTick(run, { ...idle, fire: true }, () => 0);
   for (let i = 0; i < 8 && run.wave === 1; i++)
@@ -114,7 +129,9 @@ it("retains lives and points, clears shots and rebuilds shields on the next wave
   });
   expect(run.player).toBe(ship);
   expect(run.player.isProtected(run.tick)).toBe(true);
-  expect(run.enemies).toEqual(createFormation(2));
+  expect(run.formation.enemies).toEqual(
+    new EnemyFormation(2, run.tick).enemies,
+  );
   expect(run.bunkers).toEqual(createBunkers());
 });
 
@@ -127,24 +144,26 @@ it("increases wave difficulty up to a playable cap", () => {
   expect(waveDifficulty(500)).toEqual(waveDifficulty(501));
   const run = createRun();
   run.wave = 500;
-  run.enemies = createFormation(run.wave);
-  run.nextEnemyFireTick = 1;
+  run.formation = new EnemyFormation(run.wave, run.tick);
+  run.tick = run.formation.nextFireTick - 1;
   simulateTick(run, idle, () => 0);
   expect(run.status).toBe("playing");
-  expect(run.nextEnemyFireTick).toBeGreaterThan(run.tick);
+  expect(run.formation.nextFireTick).toBeGreaterThan(run.tick);
 });
 
 it("resolves simultaneous final kill and player death as a loss", () => {
   const run = createRun();
   putPlayerOnLastLife(run);
-  run.enemies = [{ type: "commander", x: 240, y: 104 }];
+  run.formation = new EnemyFormation(run.wave, run.tick, [
+    { type: "commander", x: 240, y: 104 },
+  ]);
   run.projectiles = [
     { owner: "enemy", x: 240, y: 566 },
     { owner: "player", x: 240, y: 114 },
   ];
   simulateTick(run, idle, () => 0);
   expect(run.status).toBe("lost");
-  expect(run.enemies).toEqual([]);
+  expect(run.formation.enemies).toEqual([]);
   expect(run.projectiles).toEqual([]);
 });
 it.each([
@@ -152,9 +171,9 @@ it.each([
   [0.999, 72],
 ])("uses random sample %s for a %i tick cooldown", (sample, ticks) => {
   const run = createRun();
-  run.nextEnemyFireTick = 1;
+  run.tick = run.formation.nextFireTick - 1;
   simulateTick(run, idle, () => sample);
-  expect(run.nextEnemyFireTick).toBe(run.tick + ticks);
+  expect(run.formation.nextFireTick).toBe(run.tick + ticks);
 });
 
 it.each([
@@ -178,7 +197,9 @@ it("awards the threshold life before an incoming hit on the same tick", () => {
   const run = createRun();
   putPlayerOnLastLife(run);
   run.score = 1490;
-  run.enemies = [{ x: 240, y: 104, type: "scout" }];
+  run.formation = new EnemyFormation(run.wave, run.tick, [
+    { x: 240, y: 104, type: "scout" },
+  ]);
   enemyHit(run);
   run.projectiles.push({ owner: "player", x: 240, y: 114 });
   simulateTick(run, idle, () => 0);

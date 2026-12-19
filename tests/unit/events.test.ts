@@ -1,3 +1,4 @@
+import { EnemyFormation } from "../../src/entities/EnemyFormation";
 import { putPlayerOnLastLife } from "../fixtures/player";
 import { expect, it } from "vitest";
 import type { GameEvent } from "../../src/entities/events";
@@ -39,7 +40,9 @@ it("reports the impact and game over once on the final life", () => {
 
 it("reports the scoring impact and extra life across a wave boundary", () => {
   const run = createRun();
-  run.enemies = [{ type: "scout", x: 240, y: 104 }];
+  run.formation = new EnemyFormation(run.wave, run.tick, [
+    { type: "scout", x: 240, y: 104 },
+  ]);
   run.score = 1490;
   run.projectiles.push({ owner: "player", x: 240, y: 114 });
   expect(tick(run)).toMatchObject([
@@ -53,7 +56,11 @@ it("emits formation notes sooner when fewer enemies remain", () => {
   /** Return the number of ticks to reach the first beat at a given strength. */
   function firstBeat(survivors: number) {
     const run = createRun();
-    run.enemies = run.enemies.slice(0, survivors);
+    run.formation = new EnemyFormation(
+      run.wave,
+      run.tick,
+      run.formation.enemies.slice(0, survivors),
+    );
     while (run.tick < 60) {
       if (tick(run).some(({ type }) => type === "formation-step"))
         return run.tick;
