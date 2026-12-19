@@ -1,7 +1,8 @@
 import { putPlayerOnLastLife, readRunState } from "../fixtures/player";
 import { expect, it } from "vitest";
 import { createRun, simulateTick } from "../../src/systems/combat";
-import { createBunkers } from "../../src/systems/bunkers";
+import { Bunker } from "../../src/entities/Bunker";
+import { createBunkers, hitBunker } from "../../src/systems/bunkers";
 import {
   EnemyFormation,
   waveDifficulty,
@@ -109,7 +110,7 @@ it("ends on a defense line breach", () => {
 });
 it("retains lives and points, clears shots and rebuilds shields on the next wave", () => {
   const run = createRun();
-  run.bunkers[0]?.cells.pop();
+  expect(hitBunker(run.bunkers, 60, 468, 476)).toBe(true);
   run.player.takeHit(run.tick);
   const ship = run.player;
   run.score = 40;
@@ -132,7 +133,9 @@ it("retains lives and points, clears shots and rebuilds shields on the next wave
   expect(run.formation.enemies).toEqual(
     new EnemyFormation(2, run.tick).enemies,
   );
-  expect(run.bunkers).toEqual(createBunkers());
+  expect(run.bunkers.map((bunker) => bunker.cells)).toEqual(
+    createBunkers().map((bunker) => bunker.cells),
+  );
 });
 
 it("increases wave difficulty up to a playable cap", () => {
@@ -181,7 +184,7 @@ it.each([
   ["enemy", 496],
 ] as const)("blocks a %s shot until its bunker cell is gone", (owner, y) => {
   const run = createRun();
-  run.bunkers = [{ cells: [{ x: 220, y: 500 }] }];
+  run.bunkers = [new Bunker([{ x: 220, y: 500 }])];
   const approach = { owner, x: 222, y };
   run.projectiles.push({ ...approach });
   simulateTick(run, idle, () => 0);

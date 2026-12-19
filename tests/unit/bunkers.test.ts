@@ -1,10 +1,6 @@
-import type { Bunker } from "../../src/entities/combat";
+import { Bunker } from "../../src/entities/Bunker";
 import { expect, it } from "vitest";
-import {
-  createBunkers,
-  erodeBunkers,
-  hitBunker,
-} from "../../src/systems/bunkers";
+import { createBunkers, hitBunker } from "../../src/systems/bunkers";
 
 it("creates four independent, fresh bunker masks", () => {
   const bunkers = createBunkers();
@@ -18,7 +14,7 @@ it("removes only the nearest occupied cell in each direction", () => {
   const top = { x: 20, y: 20 };
   const middle = { x: 20, y: 24 };
   const bottom = { x: 20, y: 28 };
-  const bunkers: Bunker[] = [{ cells: [middle, bottom, top] }];
+  const bunkers: Bunker[] = [new Bunker([middle, bottom, top])];
 
   expect(hitBunker(bunkers, 22, 17, 33)).toBe(true);
   expect(bunkers[0]?.cells).toEqual([middle, bottom]);
@@ -31,7 +27,7 @@ it("lets a projectile through a hole without damaging an adjacent cell", () => {
     { x: 24, y: 20 },
     { x: 20, y: 24 },
   ];
-  const bunkers: Bunker[] = [{ cells: [{ x: 20, y: 20 }, ...neighbors] }];
+  const bunkers: Bunker[] = [new Bunker([{ x: 20, y: 20 }, ...neighbors])];
 
   expect(hitBunker(bunkers, 22, 17, 23)).toBe(true);
   expect(hitBunker(bunkers, 22, 17, 23)).toBe(false);
@@ -41,10 +37,16 @@ it("lets a projectile through a hole without damaging an adjacent cell", () => {
 it("erases only cells that overlap the formation hitbox", () => {
   const sideNeighbor = { x: 36, y: 20 };
   const lowerNeighbor = { x: 24, y: 32 };
-  const bunkers: Bunker[] = [
-    { cells: [{ x: 34, y: 30 }, sideNeighbor, lowerNeighbor] },
-  ];
+  const bunker = new Bunker([{ x: 34, y: 30 }, sideNeighbor, lowerNeighbor]);
 
-  erodeBunkers(bunkers, [{ x: 20, y: 20, type: "scout" }]);
-  expect(bunkers[0]?.cells).toEqual([sideNeighbor, lowerNeighbor]);
+  bunker.erode([{ x: 20, y: 20, type: "scout" }]);
+  expect(bunker.cells).toEqual([sideNeighbor, lowerNeighbor]);
+});
+
+it("damages the first bunker along the path even when it appears later in the array", () => {
+  const farther = new Bunker([{ x: 20, y: 28 }]);
+  const nearer = new Bunker([{ x: 20, y: 20 }]);
+  expect(hitBunker([farther, nearer], 22, 17, 33)).toBe(true);
+  expect(farther.cells).toEqual([{ x: 20, y: 28 }]);
+  expect(nearer.cells).toEqual([]);
 });

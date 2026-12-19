@@ -6,8 +6,8 @@ import {
   bunkerTopY,
 } from "../config/bunkers";
 import { field } from "../config/display";
-import { enemy as enemySize } from "../config/gameplay";
-import type { Bunker, Enemy, Point } from "../entities/combat";
+import { Bunker } from "../entities/Bunker";
+import type { Point } from "../entities/combat";
 
 /** Build four intact bunker masks for the start of a wave. */
 export function createBunkers(): Bunker[] {
@@ -26,23 +26,11 @@ export function createBunkers(): Bunker[] {
         .filter(({ pixel }) => pixel === "#")
         .map(({ x, y }) => ({ x, y }));
     });
-    return { cells };
+    return new Bunker(cells);
   });
 }
 
-/** Check whether a shot’s vertical path intersects one occupied cell. */
-function crossesCell(x: number, fromY: number, toY: number, cell: Point) {
-  // Test the full vertical path. A shot can cross a four-pixel cell in one tick.
-  // Each cell excludes its right and bottom edges so adjacent cells share no pixels.
-  return (
-    x >= cell.x &&
-    x < cell.x + bunkerCellSize &&
-    Math.max(fromY, toY) >= cell.y &&
-    Math.min(fromY, toY) < cell.y + bunkerCellSize
-  );
-}
-
-/** Remove the first occupied cell in the shot’s path and report whether it was absorbed. */
+/** Resolve the earliest bunker impact before combat checks other targets. */
 export function hitBunker(
   bunkers: readonly Bunker[],
   x: number,
@@ -50,47 +38,18 @@ export function hitBunker(
   toY: number,
   emit?: EventSink,
 ): boolean {
-  let impact: { bunker: Bunker; index: number; y: number } | undefined;
+  let impact: { bunker: Bunker; cell: Readonly<Point> } | undefined;
   const goingDown = toY >= fromY;
   for (const bunker of bunkers) {
-    bunker.cells.forEach((cell, index) => {
-      if (!crossesCell(x, fromY, toY, cell)) return;
-      // Prefer the first cell the shot crosses in its direction of travel.
-      if (!impact || (goingDown ? cell.y < impact.y : cell.y > impact.y))
-        impact = { bunker, index, y: cell.y };
-    });
+    const cell = bunker.findImpact(x, fromY, toY);
+    if (
+      cell &&
+      (!impact || (goingDown ? cell.y < impact.cell.y : cell.y > impact.cell.y))
+    )
+      impact = { bunker, cell };
   }
-  if (!impact) return false;
-  const [cell] = impact.bunker.cells.splice(impact.index, 1);
-  if (cell) {
-    const halfCell = bunkerCellSize / 2;
-    emit?.({ type: "bunker-hit", x: cell.x + halfCell, y: cell.y + halfCell });
-  }
+  const center = impact?.bunker.damage(impact.cell);
+  if (!center) return false;
+  emit?.({ type: "bunker-hit", ...center });
   return true;
-}
-
-/** Check whether a cell occupies any area inside an enemy’s hitbox. */
-function overlapsEnemy(cell: Point, enemy: Enemy) {
-  // Enemy positions are centers and bunker cells use their top-left corners.
-  // Strict inequalities require overlap on both axes. Touching an edge leaves the cell intact.
-  const halfWidth = enemySize.width / 2;
-  const halfHeight = enemySize.height / 2;
-  return (
-    cell.x < enemy.x + halfWidth &&
-    cell.x + bunkerCellSize > enemy.x - halfWidth &&
-    cell.y < enemy.y + halfHeight &&
-    cell.y + bunkerCellSize > enemy.y - halfHeight
-  );
-}
-
-/** Clear every bunker cell that overlaps a surviving enemy. */
-export function erodeBunkers(
-  bunkers: readonly Bunker[],
-  enemies: readonly Enemy[],
-) {
-  for (const bunker of bunkers) {
-    bunker.cells = bunker.cells.filter(
-      (cell) => !enemies.some((enemy) => overlapsEnemy(cell, enemy)),
-    );
-  }
 }

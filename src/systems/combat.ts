@@ -4,7 +4,7 @@ import { EnemyFormation } from "../entities/EnemyFormation";
 import type { PlayerInput, Run } from "../entities/combat";
 import type { RandomSource } from "../utils/random";
 import { advanceBonus } from "./bonus";
-import { createBunkers, erodeBunkers } from "./bunkers";
+import { createBunkers } from "./bunkers";
 import { advanceProjectiles, firePlayerProjectile } from "./projectiles";
 
 export type { Run } from "../entities/combat";
@@ -50,7 +50,7 @@ export function simulateTick(
   if (run.formation.advance(run.tick, emit)) run.status = "lost";
   if (hasEnded(run, emit)) return;
 
-  erodeBunkers(run.bunkers, run.formation.enemies);
+  for (const bunker of run.bunkers) bunker.erode(run.formation.enemies);
   if (input.fire) firePlayerProjectile(run, emit);
   advanceBonus(run, random);
   advanceProjectiles(run, random, emit);
