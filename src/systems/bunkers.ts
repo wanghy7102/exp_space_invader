@@ -1,4 +1,4 @@
-import type { EventSink } from "../entities/events";
+import type { BunkerHit } from "../entities/events";
 import {
   bunkerCellSize,
   bunkerCount,
@@ -36,8 +36,7 @@ export function hitBunker(
   x: number,
   fromY: number,
   toY: number,
-  emit?: EventSink,
-): boolean {
+): BunkerHit | undefined {
   let impact: { bunker: Bunker; cell: Readonly<Point> } | undefined;
   const goingDown = toY >= fromY;
   for (const bunker of bunkers) {
@@ -48,8 +47,5 @@ export function hitBunker(
     )
       impact = { bunker, cell };
   }
-  const center = impact?.bunker.damage(impact.cell);
-  if (!center) return false;
-  emit?.({ type: "bunker-hit", ...center });
-  return true;
+  return impact?.bunker.damage(impact.cell);
 }

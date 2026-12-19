@@ -1,6 +1,7 @@
 import { bunkerCellSize } from "../config/bunkers";
 import { enemy as enemySize } from "../config/gameplay";
 import type { Enemy, Point } from "./combat";
+import type { BunkerHit } from "./events";
 
 /** Check whether a shot’s vertical path intersects one occupied cell. */
 function crossesCell(x: number, fromY: number, toY: number, cell: Point) {
@@ -57,13 +58,13 @@ export class Bunker {
     return first;
   }
 
-  /** Remove the live cell returned by findImpact and return its center. */
-  damage(cell: Readonly<Point>): Point | undefined {
+  /** Remove the live cell returned by findImpact and report its destruction. */
+  damage(cell: Readonly<Point>): BunkerHit | undefined {
     const index = this.#cells.indexOf(cell);
     if (index === -1) return;
     this.#cells.splice(index, 1);
     const halfCell = bunkerCellSize / 2;
-    return { x: cell.x + halfCell, y: cell.y + halfCell };
+    return { type: "bunker-hit", x: cell.x + halfCell, y: cell.y + halfCell };
   }
 
   /** Remove cells overlapping any enemy hitbox. */

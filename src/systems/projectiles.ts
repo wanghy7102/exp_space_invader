@@ -73,7 +73,11 @@ export function advanceProjectiles(
       shot.owner === "player"
         ? -projectile.playerSpeedPerTick
         : projectile.enemySpeedPerTick;
-    if (hitBunker(run.bunkers, shot.x, fromY, shot.y, emit)) continue;
+    const coverHit = hitBunker(run.bunkers, shot.x, fromY, shot.y);
+    if (coverHit) {
+      emit?.(coverHit);
+      continue;
+    }
     const hit =
       shot.owner === "player"
         ? hitFormation(run, shot, emit) || hitBonus(run, shot, random, emit)

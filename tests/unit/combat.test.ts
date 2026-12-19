@@ -1,3 +1,4 @@
+import type { GameEvent } from "../../src/entities/events";
 import { putPlayerOnLastLife, readRunState } from "../fixtures/player";
 import { expect, it } from "vitest";
 import { createRun, simulateTick } from "../../src/systems/combat";
@@ -110,7 +111,9 @@ it("ends on a defense line breach", () => {
 });
 it("retains lives and points, clears shots and rebuilds shields on the next wave", () => {
   const run = createRun();
-  expect(hitBunker(run.bunkers, 60, 468, 476)).toBe(true);
+  expect(hitBunker(run.bunkers, 60, 468, 476)).toMatchObject({
+    type: "bunker-hit",
+  });
   run.player.takeHit(run.tick);
   const ship = run.player;
   run.score.add(40);
@@ -199,7 +202,14 @@ it.each([
   run.bunkers = [new Bunker([{ x: 220, y: 500 }])];
   const approach = { owner, x: 222, y };
   run.projectiles.push({ ...approach });
-  simulateTick(run, idle, () => 0);
+  const events: GameEvent[] = [];
+  simulateTick(
+    run,
+    idle,
+    () => 0,
+    (event) => events.push(event),
+  );
+  expect(events).toEqual([{ type: "bunker-hit", x: 222, y: 502 }]);
   expect(run.bunkers[0]?.cells).toEqual([]);
   expect(run.projectiles).toEqual([]);
 
