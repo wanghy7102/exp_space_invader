@@ -26,7 +26,11 @@ test("fires, tracks score, pauses and retains the best after reload", async ({
   await page.keyboard.press("p");
   await expect(status).toContainText("Paused");
   await page.keyboard.up("ArrowLeft");
-  await page.getByRole("button", { name: /resume/i }).click();
+  await page.keyboard.press("Space");
+  await expect(status).toContainText("Paused");
+  await expect(page.getByRole("heading", { name: "Paused" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(status).toContainText("Playing");
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   await expect(status).toContainText("Paused");
 
@@ -41,7 +45,12 @@ test("loses a ship, ends the run and restarts with three ships", async ({
   await page.clock.install();
   await page.goto("/?seed=500");
   const status = page.getByRole("status");
-  await page.getByRole("button", { name: /start/i }).click();
+  await expect(status).toContainText("Ready");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Start", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
   await page.clock.runFor(6000);
   await expect(page.locator("#lives")).toHaveText("2");
   await expect(status).toContainText("Playing");

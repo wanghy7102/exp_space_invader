@@ -36,6 +36,7 @@ function connectInput(
   const togglePause = () =>
     session.mode === "paused" ? start() : session.pause();
   const keyboard = new KeyboardController({
+    back: () => screens.back(),
     start: () => {
       if (screens.canStart()) start();
     },

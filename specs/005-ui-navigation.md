@@ -11,7 +11,7 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 
 - Title offers Start, Settings, How to Play and Leaderboard. Each secondary screen returns to title. Explain controls, bunker damage, scoring and loss conditions.
 - Pause freezes simulation including protection timers. Resume continues the same run. Game over shows score, qualifying initials entry, Play Again and Main Menu. Retry resets run state.
-- On defeat, focus the Game Over heading. Space leaves the menu open unless the player deliberately focuses a button. Enter can retry from the heading.
+- On pause or defeat, focus the menu heading. Space leaves the menu open unless the player deliberately focuses a button. Enter can resume or retry from the heading.
 - Expose volume, sound, CRT and supported fullscreen controls. Persist sound, volume and CRT. Handle denied fullscreen without blocking play.
 
 ## Verification

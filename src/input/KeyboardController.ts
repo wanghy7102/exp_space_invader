@@ -12,6 +12,7 @@ const controls: Record<string, Action> = {
   Escape: "pause",
 };
 type Actions = {
+  back: () => boolean;
   start: () => void;
   togglePause: () => void;
   pause: () => void;
@@ -44,7 +45,8 @@ export class KeyboardController {
   /** Translate a key press into a session action, a pending shot, or held movement. */
   private keyDown(event: KeyboardEvent) {
     const action = controls[event.code];
-    if (!action || usesNativeControl(event)) return;
+    if (!action || isBrowserShortcut(event)) return;
+    if (this.tryBack(event) || usesNativeControl(event)) return;
     event.preventDefault();
     if (event.repeat) return;
     switch (action) {
@@ -58,6 +60,14 @@ export class KeyboardController {
       default:
         this.held.add(event.code);
     }
+  }
+
+  /** Give Escape to an open submenu before handling in-game pause or form keys. */
+  private tryBack(event: KeyboardEvent): boolean {
+    if (event.code !== "Escape" || event.repeat || !this.actions.back())
+      return false;
+    event.preventDefault();
+    return true;
   }
 
   /** Discard held movement and pending fire on a mode change or disconnect. */
@@ -76,6 +86,13 @@ export class KeyboardController {
     this.firePressed = false;
     return { direction, fire };
   }
+}
+
+/** Leave browser shortcuts and already handled keys to their original handlers. */
+function isBrowserShortcut(event: KeyboardEvent): boolean {
+  return (
+    event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
+  );
 }
 
 /** Preserve keyboard editing and activation on the presentation controls. */
