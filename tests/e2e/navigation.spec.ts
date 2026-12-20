@@ -102,3 +102,35 @@ test("allows skipping qualifying initials and retrying without a ranking entry",
   await page.getByRole("button", { name: "Leaderboard" }).click();
   await expect(page.getByText("No scores recorded yet.")).toBeVisible();
 });
+
+test("keeps both leaderboard entries when two open tabs save a score", async ({
+  page,
+  context,
+}) => {
+  const otherTab = await context.newPage();
+  for (const tab of [page, otherTab]) {
+    await tab.clock.install();
+    await tab.goto("/?seed=500");
+  }
+
+  for (const [tab, name] of [
+    [page, "ONE"],
+    [otherTab, "TWO"],
+  ] as const) {
+    await tab.bringToFront();
+    await fireOpeningShot(tab);
+    await tab.clock.runFor(64000);
+    await expect(tab.locator("#final-score")).toHaveText("10");
+    await tab.getByRole("textbox", { name: "Initials" }).fill(name);
+    await tab.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(tab.getByRole("textbox", { name: "Initials" })).toBeHidden();
+  }
+
+  await page.bringToFront();
+  await page.getByRole("button", { name: "Main Menu" }).click();
+  await page.getByRole("button", { name: "Leaderboard" }).click();
+  await expect(page.locator("#rankings li")).toHaveText([
+    "ONE · 10",
+    "TWO · 10",
+  ]);
+});

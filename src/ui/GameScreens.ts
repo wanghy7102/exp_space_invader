@@ -174,8 +174,12 @@ export class GameScreens {
   private saveScore(event: SubmitEvent): void {
     event.preventDefault();
     if (this.screen !== "lost" || this.form.hidden) return;
-    if (this.rankings.record(this.initials.value, this.score))
+    if (this.rankings.record(this.initials.value, this.score)) {
       this.closeEntry();
+    } else if (!this.rankings.qualifies(this.score)) {
+      this.closeEntry();
+      this.status.textContent = "Lost · Score no longer ranks in the top ten";
+    }
   }
 
   /** Dismiss initials entry and return focus to the retry action. */
