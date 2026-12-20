@@ -13,7 +13,7 @@ A cycle guard stops runaway event loops immediately. All handlers return an unsu
 
 ## Frame and tick flow
 
-1. [KeyboardController](../src/input/KeyboardController.ts) tracks held movement keys and consumes a fire press on the next tick. Mode changes emit `mode-changed` and clear pending input.
+1. [KeyboardController](../src/input/KeyboardController.ts) and [TouchController](../src/input/TouchController.ts) report held movement and a pending fire press. Arcade combines them before each tick. Mode changes clear both input sources.
 2. [GameSession](../src/game/GameSession.ts) owns pause, retry, fixed 60 Hz time steps, and injected randomness. Each whole step emits `advance`.
 3. [TickScheduler](../src/game/TickScheduler.ts) handles `advance` and queues nine ordered phase events:
    - `phase:move` — `Player`, `EnemyFormation` (emits `formation-moved`, `formation-step`, or `defense-breached`), and 4 `Bunker` instances (erode on `formation-moved`).
@@ -27,6 +27,8 @@ A cycle guard stops runaway event loops immediately. All handlers return an unsu
    - `phase:finalize` — [TickScheduler](../src/game/TickScheduler.ts) gives loss priority over wave clear, emits `game-over` or `wave-started`, or emits `enemy-fire-phase`.
 4. **Rendering** is also event-driven. The scene emits `render-requested`, and `TickScheduler` queues `render:begin`, `render:entities`, and `render:end`. Entities and [PixelBursts](../src/rendering/PixelBursts.ts) emit Phaser-free frame events. Player reports its position, defeat, and protection through `player-render-state`. [GameRenderer](../src/rendering/GameRenderer.ts) uses the frame tick for sprite animation and the ship blink. With reduced motion, it freezes sprite animation on the first frame and keeps the protected ship visible. It draws the frame in fixed M3 layer order.
 5. **HUD, storage, and audio** subscribe directly to events: [GameHud](../src/ui/GameHud.ts) updates DOM text on state events, [bestScore](../src/storage/bestScore.ts) persists new personal bests on `score-changed`, and [GameAudio](../src/audio/GameAudio.ts) drives Web Audio cues and the bonus hum from `bonus-spawned` / `bonus-exited` / `bonus-destroyed` events.
+
+[GameScreens](../src/ui/GameScreens.ts) handles title navigation, pause and game-over menus from session events. Its [rankings store](../src/storage/rankings.ts) saves qualifying scores after initials entry. The HUD personal best is tracked independently.
 
 ## Follow a hit on the final enemy
 

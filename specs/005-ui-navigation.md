@@ -4,8 +4,8 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 
 ## Implementation tasks
 
-- [ ] Build screen transitions and accessible menu controls.
-- [ ] Connect settings and score entry.
+- [x] Build screen transitions and accessible menu controls.
+- [x] Connect settings and score entry.
 
 ## Acceptance criteria
 

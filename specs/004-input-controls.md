@@ -4,8 +4,8 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 
 ## Implementation tasks
 
-- [ ] Map keyboard and touch to common actions.
-- [ ] Clear held actions on interruption.
+- [x] Map keyboard and touch to common actions.
+- [x] Clear held actions on interruption.
 
 ## Acceptance criteria
 

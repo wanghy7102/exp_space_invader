@@ -37,8 +37,7 @@ canvas {
   height: auto;
   image-rendering: pixelated;
 }
-header,
-section {
+header {
   position: absolute;
   left: 0;
   width: 100%;
@@ -68,16 +67,6 @@ b {
   color: #bbc4ff;
   font-size: 3cqw;
   letter-spacing: 0.15cqw;
-}
-section {
-  top: 55%;
-  text-transform: uppercase;
-}
-strong {
-  display: block;
-  font-size: 5cqw;
-  letter-spacing: 0.5cqw;
-  margin-bottom: 3cqw;
 }
 button {
   background: #65ffd2;
@@ -195,15 +184,9 @@ body:not(.calibration) h1 span {
 }
 
 body:not(.calibration) .stats,
-body:not(.calibration) #targets,
-body:not(.calibration) #screen section {
+body:not(.calibration) #targets {
   font-family: "Flight Deck", monospace;
   font-weight: normal;
-}
-
-body:not(.calibration) #screen button {
-  font: inherit;
-  font-size: 3.6cqw;
 }
 
 body:not(.calibration) kbd {
@@ -213,33 +196,87 @@ body:not(.calibration) kbd {
   border-radius: 1px;
 }
 
-body:not(.calibration) #screen button {
-  background: #f9df90;
-  box-shadow: 0 4px #94764c;
-}
-
-body:not(.calibration) #screen button:is(:hover, :focus-visible) {
-  background: #fff0bd;
-}
-
-.presentation-controls {
-  display: flex;
-  justify-content: center;
+.game-menu {
+  position: absolute;
+  z-index: 1;
+  inset: 11% 4% 3%;
+  display: grid;
   align-items: center;
-  gap: 2cqw;
-  margin: 2.5cqw 0 0;
-  color: #c5d4db;
-  font-size: 3cqw;
+  overflow: auto;
+  padding: 3cqw;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
 
-.presentation-controls button {
-  min-height: 28px;
-  padding: 0.9cqw 1.8cqw;
+.game-menu section {
+  display: grid;
+  gap: clamp(5px, 2cqw, 11px);
+  justify-items: stretch;
+  width: min(100%, 320px);
+  margin-inline: auto;
+  border: 1px solid #526577;
+  background: #101b2af5;
+  padding: clamp(8px, 4cqw, 19px);
+  color: #e4edf2;
+  font: normal clamp(11px, 3.3cqw, 15px) / 1.35 monospace;
+}
+
+.game-menu h2 {
+  margin: 0;
+  color: #f9df90;
+  font:
+    normal clamp(15px, 5cqw, 23px) / 1.15 "Flight Deck",
+    monospace;
+  text-transform: uppercase;
+}
+
+.game-menu p,
+.game-menu ol {
+  margin: 0;
+}
+
+.game-menu ol {
+  padding-left: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+
+body:not(.calibration) .game-menu button,
+#touch-controls button {
+  min-height: 40px;
   border: 1px solid #657783;
-  background: #142331;
-  color: #d5e8ef;
+  background: #182841;
+  padding: 5px 7px;
+  color: #e4edf2;
   box-shadow: none;
   font: inherit;
+  letter-spacing: 0;
+}
+
+body:not(.calibration) .game-menu [data-screen="title"] button {
+  font-family: "Flight Deck", monospace;
+}
+
+body:not(.calibration) .game-menu button[data-action="start"] {
+  border-color: #f9df90;
+  background: #f9df90;
+  color: #171f2b;
+}
+
+body:not(.calibration) .game-menu button:hover,
+body:not(.calibration) .game-menu button:focus-visible,
+#touch-controls button:focus-visible {
+  outline: 2px solid #fff0bd;
+  outline-offset: 2px;
+  background: #29405c;
+  color: #fff0bd;
+}
+
+.menu-actions,
+.presentation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .presentation-controls button[aria-pressed="true"] {
@@ -248,24 +285,57 @@ body:not(.calibration) #screen button:is(:hover, :focus-visible) {
   color: #e1fff4;
 }
 
-.presentation-controls button:hover {
-  border-color: #fff0bd;
-}
-
-.presentation-controls label {
-  display: inline-flex;
-  gap: 1cqw;
+.presentation-controls label,
+#initials-form label {
+  display: flex;
   align-items: center;
+  gap: 1ch;
 }
 
 .presentation-controls input {
-  width: 18cqw;
-  margin: 0;
+  width: min(110px, 22cqw);
   accent-color: #6bdeb5;
 }
 
-body.calibration .presentation-controls {
+#initials-form {
+  display: grid;
+  gap: 6px;
+}
+
+#initials-form input {
+  width: 6ch;
+  font: inherit;
+  text-transform: uppercase;
+}
+
+#touch-controls {
   display: none;
+  grid-template-columns: repeat(4, minmax(44px, 1fr));
+  gap: 5px;
+}
+
+#touch-controls button {
+  min-height: 44px;
+  touch-action: none;
+  user-select: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (any-pointer: coarse) {
+  body:not(.calibration) main {
+    width: min(480px, 94vw, max(204px, calc((100dvh - 82px) * 0.75)));
+  }
+
+  #keyboard-controls {
+    display: none;
+  }
+
+  #touch-controls:not([hidden]) {
+    display: grid;
+  }
 }
 
 @media (min-width: 900px) {
