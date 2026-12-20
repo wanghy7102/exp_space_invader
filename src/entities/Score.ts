@@ -1,6 +1,13 @@
-import { enemyPoints, extraLifeScore } from "../config/scoring";
 import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
-import type { GameEventLoop } from "../events/types";
+import type { EnemyType, GameEventLoop } from "../events/types";
+
+const enemyPoints = {
+  commander: 30,
+  fighter: 20,
+  scout: 10,
+} as const satisfies Record<EnemyType, number>;
+
+const extraLifeScore = 1500;
 
 /** Own the run's score total and the one-time extra-life threshold. */
 export class Score {

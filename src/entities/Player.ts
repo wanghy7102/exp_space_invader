@@ -1,16 +1,25 @@
 import { field } from "../config/display";
-import { defenseLineY, player as rules } from "../config/gameplay";
+import {
+  defenseLineY,
+  playerGeometry,
+  ticksPerSecond,
+} from "../config/gameplay";
 import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
 import type { GameEventLoop, Point } from "../events/types";
 
-const halfWidth = rules.width / 2;
-const halfHeight = rules.height / 2;
+const hitboxWidth = 40;
+const speedPerTick = 4;
+const startingLives = 3;
+export const respawnProtectionTicks = 2 * ticksPerSecond;
+
+const halfWidth = hitboxWidth / 2;
+const halfHeight = playerGeometry.height / 2;
 
 /** Check a projectile center against the player's centered hitbox, including edges. */
 function touchesPlayer(point: Point, playerX: number) {
   return (
     Math.abs(playerX - point.x) <= halfWidth &&
-    Math.abs(rules.centerY - point.y) <= halfHeight
+    Math.abs(playerGeometry.centerY - point.y) <= halfHeight
   );
 }
 
@@ -19,7 +28,7 @@ export class Player {
   readonly #loop: GameEventLoop;
   readonly #unsubscribe: Unsubscribe;
   #x = field.width / 2;
-  #lives: number = rules.startingLives;
+  #lives: number = startingLives;
   #protectedUntilTick = 0;
   #defeated = false;
 
@@ -70,7 +79,7 @@ export class Player {
   /** Reset ship position, lives, and protection at the start of a run. */
   private reset(): void {
     this.#x = field.width / 2;
-    this.#lives = rules.startingLives;
+    this.#lives = startingLives;
     this.#protectedUntilTick = 0;
     this.#defeated = false;
     this.#loop.emit({ type: "lives-changed", lives: this.#lives });
@@ -78,7 +87,7 @@ export class Player {
 
   /** Apply one tick of horizontal movement without crossing either field edge. */
   private move(direction: number): void {
-    const targetX = this.#x + direction * rules.speedPerTick;
+    const targetX = this.#x + direction * speedPerTick;
     this.#x = Math.max(halfWidth, Math.min(field.width - halfWidth, targetX));
   }
 
@@ -93,10 +102,14 @@ export class Player {
     this.#lives--;
     if (this.#lives > 0) {
       // The deadline is exclusive. It also blocks any other hits in this tick.
-      this.#protectedUntilTick = tick + rules.respawnProtectionTicks;
+      this.#protectedUntilTick = tick + respawnProtectionTicks;
     }
     this.#loop.emit({ type: "lives-changed", lives: this.#lives });
-    this.#loop.emit({ type: "ship-hit", x: this.#x, y: rules.centerY });
+    this.#loop.emit({
+      type: "ship-hit",
+      x: this.#x,
+      y: playerGeometry.centerY,
+    });
     if (this.#lives === 0) {
       this.#loop.emit({ type: "player-out-of-lives", tick });
     }
@@ -107,7 +120,7 @@ export class Player {
     this.#loop.emit({
       type: "player-render-state",
       x: this.#x,
-      y: rules.centerY,
+      y: playerGeometry.centerY,
       defeated: this.#defeated,
       protected: this.isProtected(tick),
     });

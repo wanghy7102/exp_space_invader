@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
-import { player as rules } from "../../src/config/gameplay";
-import { Player } from "../../src/entities/Player";
+import { Player, respawnProtectionTicks } from "../../src/entities/Player";
 import { EventLoop } from "../../src/events/EventLoop";
 import type { GameEventMap } from "../../src/events/types";
 import { createTestWorld } from "../fixtures/combat";
@@ -110,7 +109,7 @@ it("emits ship-hit only for hits that take a life", () => {
     input: { direction: 1, fire: false },
   });
   const expected = { type: "ship-hit", x: 244, y: 584 };
-  const protection = rules.respawnProtectionTicks;
+  const protection = respawnProtectionTicks;
 
   loop.emit({ type: "player-struck", tick: 0 });
   loop.emit({ type: "player-struck", tick: 0 });

@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { expect, it, vi } from "vitest";
-import { player as rules } from "../../src/config/gameplay";
-import { Player } from "../../src/entities/Player";
+import { playerGeometry } from "../../src/config/gameplay";
+import { Player, respawnProtectionTicks } from "../../src/entities/Player";
 import { EventLoop } from "../../src/events/EventLoop";
 import type { GameEventMap } from "../../src/events/types";
 import { GameRenderer } from "../../src/rendering/GameRenderer";
@@ -39,7 +39,7 @@ it("reports protected ships at every blink phase and lets the renderer decide vi
     graphics,
     "player",
     240,
-    rules.centerY,
+    playerGeometry.centerY,
     5,
   );
 
@@ -53,18 +53,18 @@ it("reports protected ships at every blink phase and lets the renderer decide vi
     graphics,
     "player",
     240,
-    rules.centerY,
+    playerGeometry.centerY,
     0,
   );
 
-  render(rules.respawnProtectionTicks, false);
+  render(respawnProtectionTicks, false);
   expect(report).toHaveBeenLastCalledWith(
     expect.objectContaining({ protected: false }),
   );
   expect(drawSprite).toHaveBeenCalledTimes(1);
 
-  loop.emit({ type: "game-over", tick: rules.respawnProtectionTicks });
-  render(rules.respawnProtectionTicks, true);
+  loop.emit({ type: "game-over", tick: respawnProtectionTicks });
+  render(respawnProtectionTicks, true);
   expect(report).toHaveBeenLastCalledWith(
     expect.objectContaining({ defeated: true }),
   );

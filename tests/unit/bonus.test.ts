@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 import { field } from "../../src/config/display";
-import { bonusCraft } from "../../src/config/scoring";
-import { BonusFlight } from "../../src/entities/BonusFlight";
+import { BonusFlight, bonusCraft } from "../../src/entities/BonusFlight";
 import { Player } from "../../src/entities/Player";
 import { Score } from "../../src/entities/Score";
 import { EventLoop } from "../../src/events/EventLoop";

@@ -35,7 +35,7 @@ Entities only **handle events** and **emit events**. They have no `advance()` me
 | Change                                                  | Start here                                          |
 | ------------------------------------------------------- | --------------------------------------------------- |
 | Inspect or extend event contracts                       | [Event types](../src/events/types.ts)               |
-| Adjust speed, formation layout, or hitboxes             | [Gameplay configuration](../src/config/gameplay.ts) |
+| Adjust shared geometry or simulation timing             | [Gameplay configuration](../src/config/gameplay.ts) |
 | Change tick phase order or loss vs. wave-clear priority | [TickScheduler](../src/game/TickScheduler.ts)       |
 | Change collision priority or earliest-cover selection   | [ImpactResolver](../src/game/ImpactResolver.ts)     |
 | Change who can fire or how the formation moves          | [EnemyFormation](../src/entities/EnemyFormation.ts) |
@@ -43,5 +43,7 @@ Entities only **handle events** and **emit events**. They have no `advance()` me
 | Change UFO launch, movement, or payout RNG order        | [BonusFlight](../src/entities/BonusFlight.ts)       |
 | Change shot limits or sweep bounds                      | [Projectiles](../src/entities/Projectiles.ts)       |
 | Add a control scheme                                    | [PlayerInput](../src/events/types.ts)               |
+
+Keep tuning beside the entity that uses it. Shared geometry and timing live in `src/config` so entities can use them without importing peers.
 
 The domain (`events`, `game`, `entities`, `config`, `utils`) stays independent of storage, Phaser, DOM, and wall-clock time. The session injects gameplay randomness; the starfield uses a separate random sequence.

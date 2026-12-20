@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { player as playerRules } from "../../src/config/gameplay";
 import { createBunkerLaneCells } from "../../src/entities/Bunker";
 import { waveDifficulty } from "../../src/entities/EnemyFormation";
+import { respawnProtectionTicks } from "../../src/entities/Player";
 import { createTestWorld } from "../fixtures/combat";
 import { putPlayerOnLastLife } from "../fixtures/player";
 
@@ -116,7 +116,7 @@ it("protects the respawn until exactly two seconds of active ticks have elapsed"
   world.loop.emit({
     type: "wave-started",
     wave: 1,
-    tick: hitTick + playerRules.respawnProtectionTicks - 2,
+    tick: hitTick + respawnProtectionTicks - 2,
   });
   queueEnemyHit(world);
   world.step(idle, () => 0);
