@@ -184,7 +184,6 @@ export type GameEventMap = {
   "render:entities": {
     type: "render:entities";
     tick: number;
-    reducedMotion: boolean;
   };
   "render:end": { type: "render:end" };
   "player-render-state": {
@@ -200,7 +199,6 @@ export type GameEventMap = {
     name: SpriteName;
     x: number;
     y: number;
-    tick: number;
   };
   "draw-bunker-cells": {
     type: "draw-bunker-cells";

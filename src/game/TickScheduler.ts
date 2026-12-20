@@ -38,7 +38,7 @@ export class TickScheduler {
       loop.on("render-requested", ({ reducedMotion }) =>
         this.#loop.emitPhases(
           { type: "render:begin", tick: this.#tick, reducedMotion },
-          { type: "render:entities", tick: this.#tick, reducedMotion },
+          { type: "render:entities", tick: this.#tick },
           { type: "render:end" },
         ),
       ),
