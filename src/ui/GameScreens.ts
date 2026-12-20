@@ -81,6 +81,23 @@ export class GameScreens {
     );
   }
 
+  /** Return from a title submenu and restore focus. Return true if a submenu closed. */
+  back(): boolean {
+    const opener = this.returnFocus;
+    if (
+      !opener ||
+      (this.screen !== "settings" &&
+        this.screen !== "instructions" &&
+        this.screen !== "leaderboard")
+    ) {
+      return false;
+    }
+    this.show("title");
+    this.returnFocus = null;
+    opener.focus();
+    return true;
+  }
+
   /** Open a menu screen or invoke the session action associated with a button. */
   private handleClick(event: MouseEvent, actions: ScreenActions): void {
     if (!(event.target instanceof HTMLElement)) return;
@@ -94,7 +111,7 @@ export class GameScreens {
         actions.mainMenu();
         break;
       case "back":
-        this.returnToTitleMenu();
+        this.back();
         break;
       case "settings":
       case "instructions":
@@ -105,13 +122,6 @@ export class GameScreens {
         this.closeEntry();
         break;
     }
-  }
-
-  /** Return from a submenu and restore focus to the button that opened it. */
-  private returnToTitleMenu(): void {
-    this.show("title");
-    this.returnFocus?.focus();
-    this.returnFocus = null;
   }
 
   /** Open a title submenu and move focus to its heading. */
@@ -138,11 +148,12 @@ export class GameScreens {
       this.form.reset();
       this.form.hidden = !this.rankings.qualifies(this.score);
     }
+    this.returnFocus = null;
     this.show(screenForMode[mode]);
-    if (mode === "lost") {
-      // A fire press arriving after defeat should not activate the retry button.
-      requireElement("#lost-heading").focus();
-    } else if (wasInMenu || mode === "paused") {
+    if (mode === "lost" || mode === "paused") {
+      // Focus the message so a stray fire press cannot activate Resume or Play Again.
+      this.menu.querySelector<HTMLElement>("section:not([hidden]) h2")?.focus();
+    } else if (wasInMenu) {
       this.menu
         .querySelector<HTMLElement>(
           "section:not([hidden]) button[data-action=start]",
