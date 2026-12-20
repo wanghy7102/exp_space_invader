@@ -48,3 +48,57 @@ test("fits the original playfield on a phone without CRT or audio", async ({
   await page.keyboard.press("Space");
   await expect(page.locator("#score")).toHaveText("10");
 });
+
+test("toggles fullscreen and reflects an exit initiated by the browser", async ({
+  page,
+}) => {
+  await page.goto("/?seed=500");
+  const fullscreen = page.getByRole("button", { name: "Fullscreen" });
+  await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
+  await fullscreen.focus();
+  await page.keyboard.press("Enter");
+  await expect(fullscreen).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("body:fullscreen")).toHaveCount(1);
+  await expect(page.locator("canvas")).toBeInViewport({ ratio: 1 });
+  await expect(fullscreen).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("status")).toContainText("Ready");
+
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
+
+  await fullscreen.click();
+  await expect(fullscreen).toHaveAttribute("aria-pressed", "true");
+  await fullscreen.click();
+  await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
+});
+
+test("keeps the game playable when a fullscreen request is denied", async ({
+  page,
+}) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = async () => {
+      throw new DOMException("Fullscreen denied", "NotAllowedError");
+    };
+  });
+  await page.goto("/?seed=500");
+  const fullscreen = page.getByRole("button", { name: "Fullscreen" });
+  await fullscreen.click();
+  await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  await expect(page.locator("#score")).toHaveText("10");
+  expect(errors).toEqual([]);
+});
+
+test("hides fullscreen when the browser does not offer it", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "fullscreenEnabled", { value: false });
+  });
+  await page.goto("/?seed=500");
+  await expect(page.getByRole("status")).toContainText("Ready");
+  await expect(page.locator("#fullscreen-toggle")).toBeHidden();
+});
