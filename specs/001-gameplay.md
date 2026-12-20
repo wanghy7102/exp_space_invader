@@ -21,7 +21,7 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 - A projectile removes the first occupied bunker cell crossed by its center. Enemy contact erases overlapping cells.
 - Wave clears carry score and lives forward. Rebuild cover, clear projectiles and reset the bonus flight.
 - Resolve player shots and the points they earn before incoming hits in the same tick. If the last life is lost on that tick, end the run even if the formation was cleared.
-- Difficulty increases are capped at 72 logical pixels of starting depth, 0.64 pixels per tick of additional speed and 18 ticks of reduced firing delay.
+- Difficulty increases are capped at 60 logical pixels of starting depth, 0.48 pixels per tick of additional speed and 18 ticks of reduced firing delay.
 
 ## Verification
 
