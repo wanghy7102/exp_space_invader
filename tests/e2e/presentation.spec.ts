@@ -103,3 +103,65 @@ test("hides fullscreen when the browser does not offer it", async ({
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.locator("#fullscreen-toggle")).toBeHidden();
 });
+
+test("applies system motion changes to the paused canvas without resetting play", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install();
+  await page.goto("/?seed=500");
+  const status = page.getByRole("status");
+  await expect(status).toContainText("Ready");
+  await page.keyboard.press("Enter");
+  await page.clock.runFor(650);
+  await page.keyboard.press("p");
+  await expect(status).toContainText("Paused");
+  const canvas = page.locator("canvas");
+  const animated = await canvas.evaluate((element: HTMLCanvasElement) =>
+    element.toDataURL(),
+  );
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect
+    .poll(() =>
+      canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL()),
+    )
+    .not.toBe(animated);
+  await expect(status).toContainText("Paused");
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect
+    .poll(() =>
+      canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL()),
+    )
+    .toBe(animated);
+  await page.keyboard.press("p");
+  await expect(status).toContainText("Playing");
+});
+
+test("follows the system CRT default until the player chooses an override", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/?seed=500");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const crt = page.getByRole("button", { name: "CRT" });
+  await expect(crt).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Mute" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Settings" }).click();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(crt).toHaveAttribute("aria-pressed", "false");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(crt).toHaveAttribute("aria-pressed", "true");
+  await crt.click();
+  await expect(crt).toHaveAttribute("aria-pressed", "false");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(crt).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(crt).toHaveAttribute("aria-pressed", "false");
+});

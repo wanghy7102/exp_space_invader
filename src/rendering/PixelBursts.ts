@@ -32,7 +32,8 @@ export class PixelBursts {
   #sparks: Spark[] = [];
 
   /** Register burst handlers onto the shared event loop. */
-  connect(loop: GameEventLoop, reducedMotion = false): Unsubscribe {
+  connect(loop: GameEventLoop, initialReducedMotion = false): Unsubscribe {
+    let reducedMotion = initialReducedMotion;
     const spawnFor = (
       type: keyof typeof styles,
       event: { x: number; y: number },
@@ -41,6 +42,10 @@ export class PixelBursts {
     };
     return combineUnsubscribes([
       loop.on("run-started", () => this.reset()),
+      loop.on("motion-preference-changed", (event) => {
+        reducedMotion = event.reducedMotion;
+        if (reducedMotion) this.reset();
+      }),
       loop.on("advance", () => {
         // Age existing sparks before phase events spawn new bursts for this tick.
         if (!reducedMotion) this.ageBy(1);

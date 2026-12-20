@@ -64,12 +64,26 @@ function connectInput(
   return { readInput, disconnect };
 }
 
+/** Publish system preference changes and redraw even when playback is paused. */
+function watchMotionPreference(
+  loop: EventLoop<GameEventMap>,
+  motion: MediaQueryList,
+) {
+  /** Apply effect changes before requesting a frame with the new preference. */
+  function update({ matches: reducedMotion }: MediaQueryListEvent): void {
+    loop.emit({ type: "motion-preference-changed", reducedMotion });
+    loop.emit({ type: "render-requested", reducedMotion });
+  }
+  motion.addEventListener("change", update);
+  return () => motion.removeEventListener("change", update);
+}
+
 /** Connect input, HUD, storage, audio, particles, and renderer to the scene loop. */
 function connectAdapters(
   scene: Phaser.Scene,
   loop: EventLoop<GameEventMap>,
   session: GameSession,
-  reducedMotion: boolean,
+  motion: MediaQueryList,
 ) {
   const hud = new GameHud();
   const screens = new GameScreens(
@@ -87,15 +101,16 @@ function connectAdapters(
   const disconnect = combineUnsubscribes([
     input.disconnect,
     screens.connect(loop, { start, mainMenu: () => session.returnToTitle() }),
-    bindPresentationControls(audio, reducedMotion),
+    bindPresentationControls(loop, audio, motion.matches),
     hud.connect(loop),
     connectBestScore(loop, () => window.localStorage),
     audio.connect(loop),
-    bursts.connect(loop, reducedMotion),
+    bursts.connect(loop, motion.matches),
     renderer.connect(loop),
+    watchMotionPreference(loop, motion),
     loop.on("mode-changed", ({ mode }) => {
       if (mode === "ready")
-        loop.emit({ type: "render-requested", reducedMotion });
+        loop.emit({ type: "render-requested", reducedMotion: motion.matches });
     }),
     () => audio.destroy(),
   ]);
@@ -108,26 +123,24 @@ export class Arcade extends Phaser.Scene {
     const loop = new EventLoop<GameEventMap>();
     const world = createWorld(loop);
     const session = createSession(loop);
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const { readInput, disconnect } = connectAdapters(
       this,
       loop,
       session,
-      reducedMotion,
+      motion,
     );
 
     /** Advance active play or fade remaining bursts, then emit a render request. */
     const update = (_time: number, deltaMs: number) => {
       if (session.mode === "playing") {
         session.advance(deltaMs, readInput);
-        loop.emit({ type: "render-requested", reducedMotion });
+        loop.emit({ type: "render-requested", reducedMotion: motion.matches });
       } else if (session.mode === "lost") {
         loop.emit({
           type: "effects-age",
           ticks: deltaMs / simulation.tickDurationMs,
-          reducedMotion,
+          reducedMotion: motion.matches,
         });
       }
     };

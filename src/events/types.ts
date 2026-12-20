@@ -176,6 +176,10 @@ export type GameEventMap = {
     reducedMotion: boolean;
   };
   "render-requested": { type: "render-requested"; reducedMotion: boolean };
+  "motion-preference-changed": {
+    type: "motion-preference-changed";
+    reducedMotion: boolean;
+  };
   "render:begin": {
     type: "render:begin";
     tick: number;
