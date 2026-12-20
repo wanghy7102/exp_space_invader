@@ -7,7 +7,10 @@ import type { GameEventMap } from "../../src/events/types";
 import { GameRenderer } from "../../src/rendering/GameRenderer";
 import { drawSprite } from "../../src/rendering/sprites";
 
-vi.mock("../../src/rendering/sprites", () => ({ drawSprite: vi.fn() }));
+vi.mock("../../src/rendering/sprites", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/rendering/sprites")>()),
+  drawSprite: vi.fn(),
+}));
 
 it("reports protected ships at every blink phase and lets the renderer decide visibility", () => {
   const loop = new EventLoop<GameEventMap>();
