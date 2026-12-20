@@ -1,15 +1,16 @@
 import type { GameAudio } from "../audio/GameAudio";
+import type { GameEventLoop } from "../events/types";
 import { requireElement } from "./GameHud";
 
 const storageKey = "space-invader.presentation";
 const volumePercent = 100;
 const defaultVolume = 0.45;
 
-type Preferences = { muted: boolean; crt: boolean; volume: number };
+type Preferences = { muted: boolean; crt?: boolean; volume: number };
 
 /** Read validated presentation settings, falling back to local defaults. */
-function readPreferences(reducedMotion: boolean): Preferences {
-  const defaults = { muted: false, crt: !reducedMotion, volume: defaultVolume };
+function readPreferences(): Preferences {
+  const defaults = { muted: false, volume: defaultVolume };
   try {
     const stored: unknown = JSON.parse(
       localStorage.getItem(storageKey) ?? "null",
@@ -18,7 +19,7 @@ function readPreferences(reducedMotion: boolean): Preferences {
     const { muted, crt, volume } = stored as Partial<Preferences>;
     return {
       muted: typeof muted === "boolean" ? muted : defaults.muted,
-      crt: typeof crt === "boolean" ? crt : defaults.crt,
+      crt: typeof crt === "boolean" ? crt : undefined,
       volume:
         typeof volume === "number" && volume >= 0 && volume <= 1
           ? volume
@@ -38,13 +39,13 @@ class PresentationControls {
   /** Initialize controls with the browser's saved settings or system defaults. */
   constructor(
     private readonly audio: GameAudio,
-    reducedMotion: boolean,
+    private reducedMotion: boolean,
   ) {
-    this.preferences = readPreferences(reducedMotion);
+    this.preferences = readPreferences();
   }
 
   /** Attach keyboard and pointer handlers and return their cleanup function. */
-  bind() {
+  bind(loop: GameEventLoop) {
     const options = { signal: this.listeners.signal };
     this.bindVolume(options);
     this.bindFullscreen(options);
@@ -64,14 +65,22 @@ class PresentationControls {
     this.crt.addEventListener(
       "click",
       (event) => {
-        this.preferences.crt = !this.preferences.crt;
+        this.preferences.crt = !this.crtEnabled;
         this.save();
         releasePointerFocus(event, this.crt);
       },
       options,
     );
     this.apply();
+    const disconnectMotion = loop.on(
+      "motion-preference-changed",
+      ({ reducedMotion }) => {
+        this.reducedMotion = reducedMotion;
+        this.applyCrt();
+      },
+    );
     return () => {
+      disconnectMotion();
       this.listeners.abort();
       document.body.classList.remove("crt-enabled");
     };
@@ -121,12 +130,23 @@ class PresentationControls {
 
   /** Reflect the current settings in both the browser and the controls. */
   private apply() {
-    const { crt, muted, volume } = this.preferences;
-    document.body.classList.toggle("crt-enabled", crt);
-    this.crt.setAttribute("aria-pressed", String(crt));
+    const { muted, volume } = this.preferences;
+    this.applyCrt();
     this.mute.setAttribute("aria-pressed", String(muted));
     this.audio.setMuted(muted);
     this.audio.setVolume(volume);
+  }
+
+  /** Follow system reduced motion until the player explicitly toggles CRT. */
+  private get crtEnabled(): boolean {
+    return this.preferences.crt ?? !this.reducedMotion;
+  }
+
+  /** Apply the effective CRT setting to the screen and its toggle. */
+  private applyCrt(): void {
+    const crt = this.crtEnabled;
+    document.body.classList.toggle("crt-enabled", crt);
+    this.crt.setAttribute("aria-pressed", String(crt));
   }
 
   /** Keep presentation settings active even if browser storage is unavailable. */
@@ -167,10 +187,11 @@ class PresentationControls {
 
 /** Apply saved presentation preferences and manage the control listeners. */
 export function bindPresentationControls(
+  loop: GameEventLoop,
   audio: GameAudio,
   reducedMotion: boolean,
 ) {
-  return new PresentationControls(audio, reducedMotion).bind();
+  return new PresentationControls(audio, reducedMotion).bind(loop);
 }
 
 /** Return pointer users to gameplay while keeping keyboard focus on the control. */
