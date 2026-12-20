@@ -47,6 +47,10 @@ test("loses a ship, ends the run and restarts with three ships", async ({
   await expect(status).toContainText("Playing");
   await page.clock.runFor(60000);
   await expect(status).toContainText("Lost");
+  await page.keyboard.press("Space");
+  await expect(status).toContainText("Lost");
+  await expect(page.getByRole("heading", { name: "Game Over" })).toBeFocused();
+  await expect(page.locator("#lives")).toHaveText("0");
   await page.keyboard.press("Enter");
   await expect(status).toContainText("Playing");
   await expect(page.locator("#lives")).toHaveText("3");
