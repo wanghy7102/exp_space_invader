@@ -12,7 +12,7 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 
 - Award upper, middle and lower targets 30, 20 and 10 points respectively once per kill. Occasionally fly a bonus UFO across the top. A hit earns 50–300 points and an escape earns zero.
 - Grant one extra life per run on reaching or crossing 1,500, including a bonus kill. No repeat award above that threshold.
-- Persist the personal best independently of initials. Keep up to ten local scores ordered highest first with three-character initials. Recover from corrupt or unavailable localStorage with usable in-memory state.
+- Persist the personal best independently of initials. Keep up to ten local scores ordered highest first with three-character initials. Recover from corrupt or unavailable localStorage with usable in-memory state. Preserve qualifying scores saved from multiple tabs.
 
 ## Verification
 
