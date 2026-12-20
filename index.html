@@ -76,9 +76,10 @@
               Move with ← → or A/D. Tap Space to fire. Press P or Esc to pause.
               On touch screens, use the buttons below the field.
             </p>
+            <p>One extra fire press waits until your current shot clears.</p>
             <p>
-              Bunkers absorb shots from both sides. Enemies erase cover they
-              touch.
+              Fire through the gaps. Your shots damage bunkers too. Enemies
+              erase cover they touch.
             </p>
             <p>
               Enemies earn 10, 20 or 30 points. The bonus craft earns 50–300. At
@@ -106,7 +107,7 @@
             <button type="button" data-action="main-menu">Main Menu</button>
           </section>
           <section data-screen="lost" aria-labelledby="lost-heading" hidden>
-            <h2 id="lost-heading">Game Over</h2>
+            <h2 id="lost-heading" tabindex="-1">Game Over</h2>
             <p>Final score <span id="final-score">0</span></p>
             <form id="initials-form" hidden>
               <label

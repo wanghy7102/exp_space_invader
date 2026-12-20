@@ -31,7 +31,9 @@ test("navigates the title screens with keyboard and keeps play available with bl
     page.getByRole("heading", { name: "How to Play" }),
   ).toBeFocused();
   await expect(
-    page.getByText("Bunkers absorb shots", { exact: false }),
+    page.getByText("Fire through the gaps. Your shots damage bunkers too.", {
+      exact: false,
+    }),
   ).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(status).toContainText("Ready");

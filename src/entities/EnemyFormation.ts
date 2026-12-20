@@ -1,5 +1,9 @@
 import { field } from "../config/display";
-import { defenseLineY, enemy as enemySize } from "../config/gameplay";
+import {
+  defenseLineY,
+  enemy as enemySize,
+  ticksPerSecond,
+} from "../config/gameplay";
 import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
 import type {
   EnemySnapshot,
@@ -31,6 +35,7 @@ const formation = {
 } as const;
 
 const fireTiming = {
+  waveOneOpeningDelayTicks: Math.round(1.8 * ticksPerSecond),
   initialDelayTicks: 72,
   minIntervalTicks: 36,
   maxIntervalTicks: 72,
@@ -100,7 +105,7 @@ export class EnemyFormation {
   #difficulty = waveDifficulty(1);
   #heading = 1;
   #beatProgress = 0;
-  #nextFireTick: number = fireTiming.initialDelayTicks;
+  #nextFireTick: number = fireTiming.waveOneOpeningDelayTicks;
   #nextId = 1;
 
   /** Register formation handlers onto the shared event loop. */
@@ -139,8 +144,11 @@ export class EnemyFormation {
     this.#enemies = source.map((enemy) => ({ ...enemy, id: this.#nextId++ }));
     this.#heading = 1;
     this.#beatProgress = 0;
-    this.#nextFireTick =
-      startTick + fireTiming.initialDelayTicks - this.#difficulty.fireReduction;
+    const openingDelay =
+      wave === 1
+        ? fireTiming.waveOneOpeningDelayTicks
+        : fireTiming.initialDelayTicks - this.#difficulty.fireReduction;
+    this.#nextFireTick = startTick + openingDelay;
     this.#loop.emit({
       type: "enemy-count-changed",
       count: this.#enemies.length,

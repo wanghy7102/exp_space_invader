@@ -17,6 +17,52 @@ it("emits player-fired only when the game accepts the shot", () => {
   expect(second.some((event) => event.type === "player-fired")).toBe(false);
 });
 
+it("fires one buffered press from the ship's current position when the projectile clears", () => {
+  const world = createTestWorld();
+  world.loop.emit({
+    type: "projectile-spawned",
+    owner: "player",
+    x: 240,
+    y: 10,
+  });
+  const fire = { direction: 0, fire: true };
+  const idle = { direction: 0, fire: false };
+  expect(
+    world.step(fire, () => 0.5).some(({ type }) => type === "player-fired"),
+  ).toBe(false);
+  expect(
+    world.step(fire, () => 0.5).some(({ type }) => type === "player-fired"),
+  ).toBe(false);
+
+  expect(world.step({ direction: 1, fire: false }, () => 0.5)).toContainEqual({
+    type: "player-fired",
+    x: 244,
+    y: 570,
+  });
+  const later = Array.from({ length: 60 }, () =>
+    world.step(idle, () => 0.5),
+  ).flat();
+  expect(later.some(({ type }) => type === "player-fired")).toBe(false);
+});
+
+it("drops a buffered shot when play is paused", () => {
+  const world = createTestWorld();
+  world.loop.emit({
+    type: "projectile-spawned",
+    owner: "player",
+    x: 240,
+    y: 0,
+  });
+  world.step({ direction: 0, fire: true }, () => 0.5);
+  world.loop.emit({ type: "mode-changed", mode: "paused" });
+  world.loop.emit({ type: "mode-changed", mode: "playing" });
+  expect(
+    world
+      .step({ direction: 0, fire: false }, () => 0.5)
+      .some(({ type }) => type === "player-fired"),
+  ).toBe(false);
+});
+
 it("reports the impact and game over once on the final life", () => {
   const world = createTestWorld();
   putPlayerOnLastLife(world);

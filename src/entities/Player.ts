@@ -31,22 +31,18 @@ export class Player {
   #lives: number = startingLives;
   #protectedUntilTick = 0;
   #defeated = false;
+  #fireQueued = false;
 
   /** Register all player event handlers onto the shared event loop. */
   constructor(loop: GameEventLoop) {
     this.#loop = loop;
     this.#unsubscribe = combineUnsubscribes([
       loop.on("run-started", () => this.reset()),
+      loop.on("wave-started", () => this.clearFire()),
+      loop.on("mode-changed", () => this.clearFire()),
       loop.on("phase:move", ({ input }) => this.move(input.direction)),
-      loop.on("phase:player-fire", ({ input }) => {
-        if (input.fire) {
-          this.#loop.emit({
-            type: "player-fire-requested",
-            x: this.#x,
-            y: defenseLineY,
-          });
-        }
-      }),
+      loop.on("phase:player-fire", ({ input }) => this.requestFire(input.fire)),
+      loop.on("player-fired", () => this.clearFire()),
       loop.on("shot-swept", (event) => {
         if (
           event.owner === "enemy" &&
@@ -82,7 +78,24 @@ export class Player {
     this.#lives = startingLives;
     this.#protectedUntilTick = 0;
     this.#defeated = false;
+    this.clearFire();
     this.#loop.emit({ type: "lives-changed", lives: this.#lives });
+  }
+
+  /** Keep one manual press pending until Projectiles accepts it. */
+  private requestFire(pressed: boolean): void {
+    this.#fireQueued ||= pressed;
+    if (!this.#fireQueued) return;
+    this.#loop.emit({
+      type: "player-fire-requested",
+      x: this.#x,
+      y: defenseLineY,
+    });
+  }
+
+  /** Discard the pending fire press on acceptance or interruption. */
+  private clearFire(): void {
+    this.#fireQueued = false;
   }
 
   /** Apply one tick of horizontal movement without crossing either field edge. */
@@ -100,6 +113,7 @@ export class Player {
   private applyHit(tick: number): void {
     if (this.#lives === 0 || this.isProtected(tick)) return;
     this.#lives--;
+    this.clearFire();
     if (this.#lives > 0) {
       // The deadline is exclusive. It also blocks any other hits in this tick.
       this.#protectedUntilTick = tick + respawnProtectionTicks;

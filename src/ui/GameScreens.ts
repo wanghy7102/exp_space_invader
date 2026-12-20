@@ -139,7 +139,10 @@ export class GameScreens {
       this.form.hidden = !this.rankings.qualifies(this.score);
     }
     this.show(screenForMode[mode]);
-    if (wasInMenu || mode === "paused" || mode === "lost") {
+    if (mode === "lost") {
+      // A fire press arriving after defeat should not activate the retry button.
+      requireElement("#lost-heading").focus();
+    } else if (wasInMenu || mode === "paused") {
       this.menu
         .querySelector<HTMLElement>(
           "section:not([hidden]) button[data-action=start]",

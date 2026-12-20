@@ -17,7 +17,7 @@ A cycle guard stops runaway event loops immediately. All handlers return an unsu
 2. [GameSession](../src/game/GameSession.ts) owns pause, retry, fixed 60 Hz time steps, and injected randomness. Each whole step emits `advance`.
 3. [TickScheduler](../src/game/TickScheduler.ts) handles `advance` and queues nine ordered phase events:
    - `phase:move` — `Player`, `EnemyFormation` (emits `formation-moved`, `formation-step`, or `defense-breached`), and 4 `Bunker` instances (erode on `formation-moved`).
-   - `phase:player-fire` — `Player` emits `player-fire-requested`; `Projectiles` enforces one live player shot and emits `player-fired`.
+   - `phase:player-fire` — `Player` keeps one fire press pending and emits `player-fire-requested` from its current position. `Projectiles` enforces one live player shot and emits `player-fired` when it accepts the request. Player then clears the pending press.
    - `phase:bonus-advance` — `BonusFlight` schedules, spawns, moves, or exits the bonus craft.
    - `phase:player-shots` — `Projectiles` moves player shots and emits `shot-swept`; `Bunker` instances, `EnemyFormation`, and `BonusFlight` emit `impact-candidate`.
    - `phase:resolve-player-shots` — [ImpactResolver](../src/game/ImpactResolver.ts) picks one winning hit per shot (earliest bunker cell, then enemy, then bonus) so any earned extra life resolves before enemy shots move.
