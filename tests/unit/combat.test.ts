@@ -96,7 +96,7 @@ it("fires from the lowest survivor in a chosen column", () => {
     tick: 0,
     enemies: withoutLast,
   });
-  for (let i = 0; i < 72; i++) world.step(idle, () => 0.99);
+  for (let i = 0; i < 108; i++) world.step(idle, () => 0.99);
   const snap = world.snapshot();
   const shooter = snap.enemies[31];
   if (!shooter) throw new Error("Missing lowest surviving shooter");
@@ -264,15 +264,17 @@ it.each([
   [0.999, 72],
 ])("uses random sample %s for a %i tick cooldown", (sample, ticks) => {
   const world = createTestWorld();
+  const openingShotTick = 108; // 1.8 seconds at 60 ticks per second.
   let firstShotTick = -1;
   let secondShotTick = -1;
-  for (let i = 0; i < 160 && secondShotTick === -1; i++) {
+  for (let i = 0; i < openingShotTick + ticks && secondShotTick === -1; i++) {
     const events = world.step(idle, () => sample);
     if (events.some((event) => event.type === "enemy-shot-fired")) {
       if (firstShotTick === -1) firstShotTick = world.tick;
       else secondShotTick = world.tick;
     }
   }
+  expect(firstShotTick).toBe(openingShotTick);
   expect(secondShotTick - firstShotTick).toBe(ticks);
 });
 
