@@ -40,9 +40,12 @@ const fireTiming = {
   minIntervalTicks: 36,
   maxIntervalTicks: 72,
 } as const;
+
+// Wave 1 uses base values. Caps settle at Wave 7 (depth, fire) and Wave 9 (speed)
+// so capped waves remain fast and bunker-threatening while still clearable under realistic play.
 const difficultyCaps = {
-  depth: { increasePerWave: 12, maximumIncrease: 72 },
-  speed: { increasePerWave: 0.08, maximumIncrease: 0.64 },
+  depth: { increasePerWave: 10, maximumIncrease: 60 },
+  speed: { increasePerWave: 0.06, maximumIncrease: 0.48 },
   fire: { reductionPerWave: 3, maximumReduction: 18 },
 } as const;
 

@@ -1,7 +1,10 @@
 import { expect, it } from "vitest";
+import { field } from "../../src/config/display";
+import { defenseLineY, enemy as enemySize } from "../../src/config/gameplay";
 import { createBunkerLaneCells } from "../../src/entities/Bunker";
 import { waveDifficulty } from "../../src/entities/EnemyFormation";
 import { respawnProtectionTicks } from "../../src/entities/Player";
+import { seededRandom } from "../../src/utils/random";
 import { createTestWorld } from "../fixtures/combat";
 import { putPlayerOnLastLife } from "../fixtures/player";
 
@@ -331,4 +334,147 @@ it("awards the threshold life before an incoming hit on the same tick", () => {
     score: 1500,
     wave: 2,
   });
+});
+
+it("caps depth and fire reduction at wave 7 and speed at wave 9", () => {
+  expect(waveDifficulty(1)).toEqual({ depth: 0, speed: 0, fireReduction: 0 });
+  expect(waveDifficulty(6).depth).toBeLessThan(waveDifficulty(7).depth);
+  expect(waveDifficulty(7).depth).toBe(60);
+  expect(waveDifficulty(8).depth).toBe(60);
+  expect(waveDifficulty(6).fireReduction).toBeLessThan(
+    waveDifficulty(7).fireReduction,
+  );
+  expect(waveDifficulty(7).fireReduction).toBe(18);
+  expect(waveDifficulty(8).fireReduction).toBe(18);
+  expect(waveDifficulty(8).speed).toBeLessThan(waveDifficulty(9).speed);
+  expect(waveDifficulty(9).speed).toBe(0.48);
+  expect(waveDifficulty(10).speed).toBe(0.48);
+
+  const measureWave = (wave: number) => {
+    const world = createTestWorld();
+    world.loop.emit({ type: "wave-started", wave, tick: 0 });
+    const startX = world.snapshot().enemies[0]?.x ?? 0;
+    const startY = world.snapshot().enemies[0]?.y ?? 0;
+    world.step(idle, () => 0);
+    return { startY, stepX: (world.snapshot().enemies[0]?.x ?? 0) - startX };
+  };
+  expect(measureWave(9)).toEqual(measureWave(10));
+});
+
+it("keeps a capped wave 9 clearable and restores bunkers for wave 10", () => {
+  const bot = {
+    maxTicks: 3000,
+    enemyBaseSpeed: 0.375,
+    enemyCount: 40,
+    enemySpeedGainPerKill: 1 / 32,
+    playerShotSpeed: 10,
+    playerHalfWidth: 20,
+    playerDeadzonePx: 4,
+    threatY: defenseLineY - 80,
+    threatRangePx: 28,
+    dodgeOffsetPx: 40,
+    leadFactor: 0.8,
+    aimTolerancePx: 6,
+    shotCooldownTicks: 8,
+    skipEveryNthShot: 4,
+  } as const;
+  const world = createTestWorld();
+  const random = seededRandom(900);
+  const intactBunkers = [0, 1, 2, 3].map(createBunkerLaneCells);
+  const bunkerTopY = Math.min(
+    ...intactBunkers.flatMap((cells) => cells.map((cell) => cell.y)),
+  );
+  world.loop.emit({ type: "wave-started", wave: 9, tick: 0 });
+  const initialBottomEdge = Math.max(
+    ...world.snapshot().enemies.map((enemy) => enemy.y + enemySize.height / 2),
+  );
+  expect(initialBottomEdge).toBeLessThan(bunkerTopY);
+
+  let shotsFired = 0;
+  let fireCooldown = 0;
+  let heading = 1;
+  let previousFirstX: number | undefined;
+  let previousCount: number = bot.enemyCount;
+  let bunkerDamaged = false;
+  // Simulate paced manual bottom-up play with formation heading tracking and shot dodging.
+  for (
+    let i = 0;
+    i < bot.maxTicks && world.wave === 9 && world.status === "playing";
+    i++
+  ) {
+    const snap = world.snapshot();
+    const player = snap.player;
+    const enemies = snap.enemies;
+    if (!player || !enemies.length) break;
+    const first = enemies[0];
+    if (
+      first &&
+      previousFirstX !== undefined &&
+      enemies.length === previousCount &&
+      first.x !== previousFirstX
+    ) {
+      heading = Math.sign(first.x - previousFirstX);
+    }
+    previousFirstX = first?.x;
+    previousCount = enemies.length;
+
+    const target = enemies
+      .slice()
+      .sort(
+        (a, b) =>
+          b.y - a.y || Math.abs(a.x - player.x) - Math.abs(b.x - player.x),
+      )[0];
+    if (!target) break;
+    const speed =
+      bot.enemyBaseSpeed +
+      waveDifficulty(9).speed +
+      (bot.enemyCount - enemies.length) * bot.enemySpeedGainPerKill;
+    const travelTicks = Math.max(
+      1,
+      (defenseLineY - target.y) / bot.playerShotSpeed,
+    );
+    const threat = snap.projectiles.find(
+      (shot) =>
+        shot.owner === "enemy" &&
+        shot.y > bot.threatY &&
+        Math.abs(shot.x - player.x) < bot.threatRangePx,
+    );
+    const rawAimX = threat
+      ? player.x +
+        (threat.x <= player.x ? bot.dodgeOffsetPx : -bot.dodgeOffsetPx)
+      : target.x + heading * speed * travelTicks * bot.leadFactor;
+    const aimX = Math.max(
+      bot.playerHalfWidth,
+      Math.min(field.width - bot.playerHalfWidth, rawAimX),
+    );
+    const direction =
+      Math.abs(aimX - player.x) <= bot.playerDeadzonePx
+        ? 0
+        : Math.sign(aimX - player.x);
+    if (fireCooldown > 0) fireCooldown--;
+    const hasPlayerShot = snap.projectiles.some(
+      (shot) => shot.owner === "player",
+    );
+    const wantsShot =
+      !hasPlayerShot &&
+      fireCooldown === 0 &&
+      Math.abs(aimX - player.x) <= bot.aimTolerancePx;
+    let fire = false;
+    if (wantsShot) {
+      shotsFired++;
+      // Skip every fourth opportunity to model paced, imperfect manual firing.
+      if (shotsFired % bot.skipEveryNthShot !== 0) {
+        fire = true;
+        fireCooldown = bot.shotCooldownTicks;
+      }
+    }
+    const events = world.step({ direction, fire }, random);
+    if (events.some((event) => event.type === "bunker-hit")) {
+      bunkerDamaged = true;
+    }
+  }
+  expect(bunkerDamaged).toBe(true);
+  expect(world.status).toBe("playing");
+  expect(world.wave).toBe(10);
+  expect(world.snapshot().bunkers).toEqual(intactBunkers);
 });
