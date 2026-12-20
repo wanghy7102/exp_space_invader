@@ -4,7 +4,7 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 
 ## Implementation tasks
 
-- [ ] Prepare ci.yml, deploy.yml and release.yml after approval.
+- [x] Prepare ci.yml, deploy.yml and release.yml after approval.
 - [ ] Configure Pages and tag distribution when authorized.
 
 ## Acceptance criteria

@@ -43,4 +43,6 @@ Chromium playtest at 960 × 800 with keyboard and seed 500 confirmed a hit while
 - v0.5.0 · Balance late waves, check keyboard access and reduced effects, profile mobile performance and review visual baselines.
 - v1.0.0 · Verify both distribution paths, run the full acceptance loop and document release evidence.
 
+See [release evidence](release-evidence.md) for v0.5.0 and v1.0.0 verification results, draft PR tracking, and owner publication steps.
+
 The release numbers describe scope. Once publication is enabled, main deploys to Pages and approved version tags produce ZIP releases.

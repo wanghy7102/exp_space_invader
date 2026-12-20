@@ -5,7 +5,7 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 ## Implementation tasks
 
 - [x] Configure ESLint, Prettier, strict type checks, Vitest and Playwright.
-- [ ] Add fixtures with each feature.
+- [x] Add fixtures with each feature.
 
 ## Acceptance criteria
 
