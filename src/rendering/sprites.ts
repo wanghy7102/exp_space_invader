@@ -1,10 +1,13 @@
 import type Phaser from "phaser";
-import type { SpriteName } from "../events/types";
+import { bunkerCellSize } from "../config/bunkers";
+import type { Point, SpriteName } from "../events/types";
 type Sprite = {
   palette: readonly number[];
   frames: readonly (readonly string[])[];
 };
 const pixelSize = 2;
+const bunkerPalette = { body: 0x278d6e, rim: 0x5bd7a5 };
+const bunkerRimHeight = 1;
 const animationTicks: Record<SpriteName, number> = {
   commander: 24,
   fighter: 24,
@@ -241,5 +244,20 @@ export function drawSprite(
         pixel.length * pixelSize,
         pixelSize,
       );
+  }
+}
+
+/** Paint each intact bunker cell from its top-left corner, leaving damage gaps visible. */
+export function drawBunker(
+  graphics: Phaser.GameObjects.Graphics,
+  cells: readonly Readonly<Point>[],
+): void {
+  for (const { x, y } of cells) {
+    graphics
+      .fillStyle(bunkerPalette.body)
+      .fillRect(x, y, bunkerCellSize, bunkerCellSize);
+    graphics
+      .fillStyle(bunkerPalette.rim)
+      .fillRect(x, y, bunkerCellSize, bunkerRimHeight);
   }
 }

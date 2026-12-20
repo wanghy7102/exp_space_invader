@@ -1,5 +1,4 @@
 import type Phaser from "phaser";
-import { bunkerCellSize } from "../config/bunkers";
 import { field } from "../config/display";
 import { defenseLineY } from "../config/gameplay";
 import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
@@ -13,7 +12,7 @@ import type {
 } from "../events/types";
 import { makeStars } from "../rendering/stars";
 import { seededRandom } from "../utils/random";
-import { drawSprite } from "./sprites";
+import { drawBunker, drawSprite } from "./sprites";
 
 const starfield = {
   seed: 42,
@@ -23,9 +22,6 @@ const starfield = {
   dim: 0x333966,
 };
 const dash = { inset: 4, spacing: 12, width: 6, height: 2, color: 0x314169 };
-const bunkerColor = 0x278d6e;
-const bunkerRim = 0x5bd7a5;
-const bunkerRimHeight = 1;
 const particleSize = 3;
 const protectionBlinkTicks = 6;
 const projectileColors = { player: 0x60ffcf, enemy: 0xff4459 };
@@ -103,7 +99,7 @@ export class GameRenderer {
     for (const sprite of this.enemies) {
       drawSprite(this.graphics, sprite.name, sprite.x, sprite.y, sprite.tick);
     }
-    this.drawBunkers();
+    for (const cells of this.bunkers) drawBunker(this.graphics, cells);
     for (const sprite of this.bonus) {
       drawSprite(this.graphics, sprite.name, sprite.x, sprite.y, sprite.tick);
     }
@@ -127,20 +123,6 @@ export class GameRenderer {
 
     const spriteTick = this.reducedMotion ? 0 : this.frameTick;
     drawSprite(this.graphics, "player", player.x, player.y, spriteTick);
-  }
-
-  /** Draw the occupied cells of each bunker so damage leaves visible gaps. */
-  private drawBunkers(): void {
-    for (const cells of this.bunkers) {
-      for (const { x, y } of cells) {
-        this.graphics
-          .fillStyle(bunkerColor)
-          .fillRect(x, y, bunkerCellSize, bunkerCellSize);
-        this.graphics
-          .fillStyle(bunkerRim)
-          .fillRect(x, y, bunkerCellSize, bunkerRimHeight);
-      }
-    }
   }
 
   /** Draw the looping starfield and the formation's defeat line. */
