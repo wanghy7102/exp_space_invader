@@ -52,3 +52,19 @@ test("loses a ship, ends the run and restarts with three ships", async ({
   await expect(page.locator("#lives")).toHaveText("3");
   await expect(page.locator("#targets")).toHaveText("40 LEFT");
 });
+
+test("fires a second Space tap after the first shot clears", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/?seed=500");
+  await expect(page.getByRole("status")).toContainText("Ready");
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  await page.clock.runFor(100);
+  await expect(page.locator("#score")).toHaveText("0");
+  await page.keyboard.press("Space");
+  await page.clock.runFor(1000);
+  await expect(page.locator("#score")).toHaveText("20");
+});
