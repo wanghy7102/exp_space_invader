@@ -63,7 +63,7 @@ export class EventLoop<EventMap extends EventMapConstraint> {
     this.#phaseQueue.length = 0;
   }
 
-  /** Remove every pending event from both queues (useful on hard resets). */
+  /** Take the next reaction, falling back to the next phase. */
   private nextEvent(): EventMap[keyof EventMap] | undefined {
     return this.#reactionQueue.shift() ?? this.#phaseQueue.shift();
   }
@@ -81,14 +81,17 @@ export class EventLoop<EventMap extends EventMapConstraint> {
       ) {
         processed++;
         if (processed > maxEventsPerDispatch) {
-          this.#reactionQueue.length = 0;
-          this.#phaseQueue.length = 0;
           throw new Error(
             `EventLoop cycle guard tripped after ${maxEventsPerDispatch} events (last: ${event.type})`,
           );
         }
         this.dispatch(event);
       }
+    } catch (error) {
+      // Pending work belongs to the failed dispatch and may depend on partial state.
+      this.#reactionQueue.length = 0;
+      this.clearPhases();
+      throw error;
     } finally {
       this.#draining = false;
     }
