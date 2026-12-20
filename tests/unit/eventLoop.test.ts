@@ -68,6 +68,26 @@ describe("EventLoop", () => {
     expect(called).toEqual(["first"]);
   });
 
+  it("discards queued reactions and phases when a handler throws", () => {
+    const loop = new EventLoop<TestEventMap>();
+    const error = new Error("handler failed");
+    const subsequentEvents: string[] = [];
+    loop.on("phase:1", () => {
+      loop.emit({ type: "reaction:a" });
+      throw error;
+    });
+    loop.on("ping", () => loop.emit({ type: "pong" }));
+    loop.observe(({ type }) => subsequentEvents.push(type));
+
+    expect(() =>
+      loop.emitPhases({ type: "phase:1" }, { type: "phase:2" }),
+    ).toThrow(error);
+    expect(subsequentEvents).toEqual([]);
+
+    loop.emit({ type: "ping" });
+    expect(subsequentEvents).toEqual(["ping", "pong"]);
+  });
+
   it("trips the cycle guard on runaway event feedback loops", () => {
     const loop = new EventLoop<TestEventMap>();
     loop.on("ping", () => loop.emit({ type: "pong" }));
