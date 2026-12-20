@@ -71,7 +71,7 @@ export class BonusFlight {
         }
       }),
       loop.on("bonus-struck", ({ tick, random }) => this.destroy(tick, random)),
-      loop.on("render:entities", ({ tick, reducedMotion }) => {
+      loop.on("render:entities", () => {
         if (!this.#craft) return;
         this.#loop.emit({
           type: "draw-sprite",
@@ -79,7 +79,6 @@ export class BonusFlight {
           name: "bonus",
           x: this.#craft.x,
           y: this.#craft.y,
-          tick: reducedMotion ? 0 : tick,
         });
       }),
     ]);

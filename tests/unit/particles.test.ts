@@ -17,7 +17,7 @@ it("redraws to clear the last hit after its particles expire", () => {
   });
 
   loop.emit({ type: "ship-hit", x: 240, y: 584 });
-  loop.emit({ type: "render:entities", tick: 1, reducedMotion: false });
+  loop.emit({ type: "render:entities", tick: 1 });
   expect(drawn).toBe(16);
 
   loop.emit({ type: "effects-age", ticks: 120, reducedMotion: false });

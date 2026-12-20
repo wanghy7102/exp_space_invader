@@ -16,7 +16,7 @@ function sweepCover(bunkers: readonly (readonly Readonly<Point>[])[]) {
     const stop = loop.on("draw-bunker-cells", ({ cells }) =>
       out.push(cells.map((cell) => ({ ...cell }))),
     );
-    loop.emit({ type: "render:entities", tick: 0, reducedMotion: true });
+    loop.emit({ type: "render:entities", tick: 0 });
     stop();
     return out;
   };

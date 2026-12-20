@@ -119,9 +119,7 @@ export class EnemyFormation {
       loop.on("enemy-fire-phase", ({ tick, random }) =>
         this.fireIfDue(tick, random),
       ),
-      loop.on("render:entities", ({ tick, reducedMotion }) =>
-        this.emitDraw(tick, reducedMotion),
-      ),
+      loop.on("render:entities", () => this.emitDraw()),
     ]);
   }
 
@@ -257,8 +255,7 @@ export class EnemyFormation {
   }
 
   /** Emit a draw event for every surviving enemy in formation order. */
-  private emitDraw(tick: number, reducedMotion: boolean): void {
-    const animationTick = reducedMotion ? 0 : tick;
+  private emitDraw(): void {
     for (const enemy of this.#enemies) {
       this.#loop.emit({
         type: "draw-sprite",
@@ -266,7 +263,6 @@ export class EnemyFormation {
         name: enemy.type,
         x: enemy.x,
         y: enemy.y,
-        tick: animationTick,
       });
     }
   }

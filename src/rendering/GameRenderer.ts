@@ -8,7 +8,6 @@ import type {
   Point,
   ShotOwner,
   SparkView,
-  SpriteName,
 } from "../events/types";
 import { makeStars } from "../rendering/stars";
 import { seededRandom } from "../utils/random";
@@ -31,12 +30,7 @@ const projectileLayers = [
   { name: "core", width: 2, height: 8, alpha: 1 },
 ] as const;
 
-type SpriteCommand = {
-  name: SpriteName;
-  x: number;
-  y: number;
-  tick: number;
-};
+type SpriteCommand = Pick<GameEventMap["draw-sprite"], "name" | "x" | "y">;
 type ProjectileCommand = { x: number; y: number; owner: ShotOwner };
 
 /** Render frame draw events in fixed M3 layer order onto Phaser graphics. */
@@ -62,11 +56,11 @@ export class GameRenderer {
         this.frameTick = tick;
         this.reducedMotion = reducedMotion;
         this.graphics.clear();
-        this.drawBackground(reducedMotion ? 0 : tick);
+        this.drawBackground(this.animationTick);
       }),
-      loop.on("draw-sprite", ({ layer, name, x, y, tick }) => {
+      loop.on("draw-sprite", ({ layer, name, x, y }) => {
         const bucket = layer === "enemy" ? this.enemies : this.bonus;
-        bucket.push({ name, x, y, tick });
+        bucket.push({ name, x, y });
       }),
       loop.on("player-render-state", (player) => {
         this.player = player;
@@ -94,14 +88,20 @@ export class GameRenderer {
     this.particles = [];
   }
 
+  /** Use the first animation frame whenever reduced motion is enabled. */
+  private get animationTick(): number {
+    return this.reducedMotion ? 0 : this.frameTick;
+  }
+
   /** Paint collected commands in exact M3 Z-order regardless of handler order. */
   private flush(): void {
+    const animationTick = this.animationTick;
     for (const sprite of this.enemies) {
-      drawSprite(this.graphics, sprite.name, sprite.x, sprite.y, sprite.tick);
+      drawSprite(this.graphics, sprite.name, sprite.x, sprite.y, animationTick);
     }
     for (const cells of this.bunkers) drawBunker(this.graphics, cells);
     for (const sprite of this.bonus) {
-      drawSprite(this.graphics, sprite.name, sprite.x, sprite.y, sprite.tick);
+      drawSprite(this.graphics, sprite.name, sprite.x, sprite.y, animationTick);
     }
     this.drawPlayer();
     for (const projectile of this.projectiles) this.drawProjectile(projectile);
@@ -121,8 +121,7 @@ export class GameRenderer {
       Math.floor(this.frameTick / protectionBlinkTicks) % 2 !== 0;
     if (player.protected && !this.reducedMotion && blinkHidden) return;
 
-    const spriteTick = this.reducedMotion ? 0 : this.frameTick;
-    drawSprite(this.graphics, "player", player.x, player.y, spriteTick);
+    drawSprite(this.graphics, "player", player.x, player.y, this.animationTick);
   }
 
   /** Draw the looping starfield and the formation's defeat line. */
