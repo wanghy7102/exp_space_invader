@@ -1,13 +1,21 @@
-import {
-  bunkerCellSize,
-  bunkerCount,
-  bunkerShape,
-  bunkerTopY,
-} from "../config/bunkers";
+import { bunkerCellSize, bunkerCount } from "../config/bunkers";
 import { field } from "../config/display";
 import { enemy as enemySize } from "../config/gameplay";
 import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
 import type { EnemySnapshot, GameEventLoop, Point } from "../events/types";
+
+const bunkerTopY = 470;
+
+// Each occupied cell is a square of cover. Open cells form the arch.
+const bunkerShape = [
+  "...######...",
+  "..########..",
+  ".##########.",
+  "############",
+  "############",
+  "####....####",
+  "###......###",
+] as const;
 
 /** Build the default intact cell mask for one lane index in [0, bunkerCount). */
 export function createBunkerLaneCells(laneIndex: number): Point[] {

@@ -1,16 +1,45 @@
 import { field } from "../config/display";
-import {
-  defenseLineY,
-  difficultyCaps,
-  enemy as enemySize,
-  fireTiming,
-  formation,
-} from "../config/gameplay";
+import { defenseLineY, enemy as enemySize } from "../config/gameplay";
 import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
-import type { EnemySnapshot, GameEventLoop, Point } from "../events/types";
+import type {
+  EnemySnapshot,
+  EnemyType,
+  GameEventLoop,
+  Point,
+} from "../events/types";
 import type { RandomSource } from "../utils/random";
 
 type FormationEnemy = EnemySnapshot & { readonly id: number };
+
+const formation = {
+  columns: 8,
+  rows: [
+    "commander",
+    "fighter",
+    "fighter",
+    "scout",
+    "scout",
+  ] as const satisfies readonly EnemyType[],
+  startX: 65,
+  startY: 104,
+  columnSpacing: 50,
+  rowSpacing: 44,
+  initialSpeedPerTick: 0.375,
+  speedGainPerKill: 1 / 32,
+  descentDistance: 18,
+  pixelsPerBeat: 18,
+} as const;
+
+const fireTiming = {
+  initialDelayTicks: 72,
+  minIntervalTicks: 36,
+  maxIntervalTicks: 72,
+} as const;
+const difficultyCaps = {
+  depth: { increasePerWave: 12, maximumIncrease: 72 },
+  speed: { increasePerWave: 0.08, maximumIncrease: 0.64 },
+  fire: { reductionPerWave: 3, maximumReduction: 18 },
+} as const;
 
 const initialCount = formation.rows.length * formation.columns;
 const halfWidth = enemySize.width / 2;

@@ -1,8 +1,18 @@
 import { field } from "../config/display";
-import { bonusCraft } from "../config/scoring";
 import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
 import type { GameEventLoop, Point } from "../events/types";
 import { randomInteger, type RandomSource } from "../utils/random";
+
+export const bonusCraft = {
+  centerY: 76,
+  width: 40,
+  height: 20,
+  speedPerTick: 2,
+  minDelayTicks: 720,
+  maxDelayTicks: 1200,
+  minPoints: 50,
+  maxPoints: 300,
+} as const;
 
 type Craft = Point & { direction: -1 | 1 };
 

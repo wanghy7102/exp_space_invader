@@ -1,7 +1,11 @@
 import { field } from "../config/display";
-import { projectile } from "../config/gameplay";
 import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
 import type { GameEventLoop, ShotOwner } from "../events/types";
+
+const projectile = {
+  playerSpeedPerTick: 10,
+  enemySpeedPerTick: 4,
+} as const;
 
 type ActiveShot = {
   readonly id: number;
