@@ -1,0 +1,104 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/** Start and queue the seeded opening shot in one browser task so it lands at the same tick. */
+async function fireOpeningShot(page: Page): Promise<void> {
+  await page
+    .getByRole("button", { name: "Start", exact: true })
+    .evaluate((button: HTMLButtonElement) => {
+      button.click();
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
+    });
+  await page.clock.runFor(1000);
+  await expect(page.locator("#score")).toHaveText("10");
+}
+
+test("navigates the title screens with keyboard and keeps play available with blocked storage", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Storage unavailable", "SecurityError");
+      },
+    });
+  });
+  await page.goto("/?seed=500");
+  const status = page.getByRole("status");
+  const instructions = page.getByRole("button", { name: "How to Play" });
+  await instructions.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "How to Play" }),
+  ).toBeFocused();
+  await expect(
+    page.getByText("Bunkers absorb shots", { exact: false }),
+  ).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(status).toContainText("Ready");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(instructions).toBeFocused();
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  const mute = page.getByRole("button", { name: "Mute" });
+  await mute.click();
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Back" }).click();
+
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.keyboard.press("p");
+  await expect(status).toContainText("Paused");
+  await page.getByRole("button", { name: "Main Menu" }).click();
+  await expect(status).toContainText("Ready");
+  await expect(
+    page.getByRole("button", { name: "Start", exact: true }),
+  ).toBeFocused();
+});
+
+test("records qualifying initials independently of best score and reloads the leaderboard", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/?seed=500");
+  await fireOpeningShot(page);
+  await expect(page.locator("#best")).toHaveText("10");
+  await page.clock.runFor(64000);
+  await expect(page.getByRole("heading", { name: "Game Over" })).toBeVisible();
+  await expect(page.locator("#final-score")).toHaveText("10");
+
+  const initials = page.getByRole("textbox", { name: "Initials" });
+  await initials.pressSequentially("map");
+  await expect(initials).toHaveValue("map");
+  await page.keyboard.press("Enter");
+  await expect(initials).toBeHidden();
+  await expect(page.getByRole("button", { name: "Play Again" })).toBeFocused();
+
+  await page.getByRole("button", { name: "Main Menu" }).click();
+  await page.getByRole("button", { name: "Leaderboard" }).click();
+  await expect(page.locator("#rankings")).toHaveText("MAP · 10");
+  await page.reload();
+  await page.getByRole("button", { name: "Leaderboard" }).click();
+  await expect(page.locator("#rankings")).toHaveText("MAP · 10");
+  await expect(page.locator("#best")).toHaveText("10");
+});
+
+test("allows skipping qualifying initials and retrying without a ranking entry", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/?seed=500");
+  await fireOpeningShot(page);
+  await page.clock.runFor(64000);
+
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Initials" })).toBeHidden();
+  await page.getByRole("button", { name: "Play Again" }).click();
+  await expect(page.getByRole("status")).toContainText("Playing");
+  await expect(page.locator("#score")).toHaveText("0");
+  await expect(page.locator("#lives")).toHaveText("3");
+  await expect(page.locator("#best")).toHaveText("10");
+  await page.keyboard.press("p");
+  await page.getByRole("button", { name: "Main Menu" }).click();
+  await page.getByRole("button", { name: "Leaderboard" }).click();
+  await expect(page.getByText("No scores recorded yet.")).toBeVisible();
+});

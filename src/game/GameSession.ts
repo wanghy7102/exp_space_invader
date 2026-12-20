@@ -51,6 +51,19 @@ export class GameSession {
     this.loop.emit({ type: "mode-changed", mode: "ready" });
   }
 
+  /** Abandon the current run and restore the title screen's initial world. */
+  returnToTitle(): void {
+    if (this.#mode !== "paused" && this.#mode !== "lost") return;
+    this.#mode = "ready";
+    this.#elapsedMs = 0;
+    this.loop.emit({
+      type: "run-started",
+      wave: startingWave,
+      tick: startingTick,
+    });
+    this.loop.emit({ type: "mode-changed", mode: "ready" });
+  }
+
   /** Resume a paused run or start a fresh run with a reset random sequence. */
   startOrResume(): void {
     if (this.#mode === "playing") return;

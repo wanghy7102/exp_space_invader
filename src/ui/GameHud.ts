@@ -1,27 +1,5 @@
 import { combineUnsubscribes, type Unsubscribe } from "../events/EventLoop";
-import type { GameEventLoop, Mode } from "../events/types";
-
-const messages: Record<
-  Mode,
-  { title: string; button: string; status: string }
-> = {
-  ready: {
-    title: "",
-    button: "Start",
-    status: "Ready · Press Enter to start",
-  },
-  playing: { title: "", button: "", status: "Playing · One shot at a time" },
-  paused: {
-    title: "Paused",
-    button: "Resume",
-    status: "Paused · Press P to resume",
-  },
-  lost: {
-    title: "Game over",
-    button: "Retry",
-    status: "Lost · Press Enter to retry",
-  },
-};
+import type { GameEventLoop } from "../events/types";
 
 /** Find a required HUD element or fail with its selector. */
 export function requireElement(selector: string) {
@@ -31,26 +9,15 @@ export function requireElement(selector: string) {
 }
 
 export class GameHud {
-  private panel = requireElement("#screen section");
-  private title = requireElement("#screen strong");
-  private button = requireElement("#screen button");
-  private status = requireElement("footer");
   private targets = requireElement("#targets");
   private score = requireElement("#score");
   private best = requireElement("#best");
   private lives = requireElement("#lives");
   private wave = requireElement("#wave");
 
-  /** Connect the overlay button to its action and return a cleanup function. */
-  bind(start: () => void) {
-    this.button.addEventListener("click", start);
-    return () => this.button.removeEventListener("click", start);
-  }
-
   /** Subscribe HUD elements directly to state-change events on the loop. */
   connect(loop: GameEventLoop): Unsubscribe {
     return combineUnsubscribes([
-      loop.on("mode-changed", ({ mode }) => this.show(mode)),
       loop.on("enemy-count-changed", ({ count }) =>
         updateText(this.targets, count + " LEFT"),
       ),
@@ -68,15 +35,6 @@ export class GameHud {
         updateText(this.wave, String(wave)),
       ),
     ]);
-  }
-
-  /** Display the controls and status message appropriate to the current mode. */
-  show(mode: Mode): void {
-    const message = messages[mode];
-    this.panel.hidden = mode === "playing";
-    this.title.textContent = message.title;
-    this.button.textContent = message.button;
-    this.status.textContent = message.status;
   }
 }
 

@@ -6,7 +6,7 @@ Approved with the [product requirements](000-product-requirements.md). Initial d
 
 - [x] Implement score events and bonus flight.
 - [x] Persist the personal best.
-- [ ] Add ranked entries and initials in M4.
+- [x] Add ranked entries and initials in M4.
 
 ## Acceptance criteria
 

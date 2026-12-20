@@ -2,9 +2,9 @@
 
 An original retro browser shooter built around destructible cover, manual fire and endless waves. Built with Phaser 3, strict TypeScript and Vite.
 
-**M3 · Arcade presentation.** Clear each formation before it reaches the dashed line. Four bunkers absorb shots from either side and are restored each wave. You start with three ships and get two seconds of protection after each respawn. A red bonus craft crosses the top of the field periodically. Reach 1,500 points for one extra ship.
+**M4 · Arcade experience.** Clear each formation before it reaches the dashed line. Four bunkers absorb shots from either side and are restored each wave. You start with three ships and get two seconds of protection after each respawn. A red bonus craft crosses the top of the field periodically. Reach 1,500 points for one extra ship.
 
-Press **Enter** to start or retry. Move with **← / →** or **A / D** and tap **Space** to shoot. Press **P** or **Escape** to pause and resume. Losing focus pauses the run. Toggle mute with **M** or use the volume slider. Turn **CRT** off for a clear display. Display and audio preferences are saved in your browser. Touch controls are scheduled for M4.
+Press **Enter** to start or retry. Move with **← / →** or **A / D** and tap **Space** to shoot. Press **P** or **Escape** to pause and resume. Losing focus pauses the run. Toggle mute with **M** or use the volume slider. Open **Settings** to adjust sound, CRT and fullscreen. On touch screens, use the movement, fire and pause buttons below the field. Display and audio preferences and the local leaderboard are saved in your browser.
 
 ## Local setup
 

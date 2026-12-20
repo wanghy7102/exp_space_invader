@@ -30,35 +30,124 @@
             </div>
           </dl>
         </header>
-        <section hidden>
-          <strong></strong><button type="button"></button>
-        </section>
+        <div id="game-menu" class="game-menu" hidden>
+          <section data-screen="title" aria-label="Main menu" hidden>
+            <button type="button" data-action="start">Start</button>
+            <button type="button" data-action="settings">Settings</button>
+            <button type="button" data-action="instructions">
+              How to Play
+            </button>
+            <button type="button" data-action="leaderboard">Leaderboard</button>
+          </section>
+          <section
+            data-screen="settings"
+            aria-labelledby="settings-heading"
+            hidden
+          >
+            <h2 id="settings-heading" tabindex="-1">Settings</h2>
+            <div class="presentation-controls">
+              <button type="button" id="crt-toggle" aria-pressed="false">
+                CRT
+              </button>
+              <button type="button" id="mute-toggle" aria-pressed="false">
+                Mute
+              </button>
+              <label
+                >Volume <input id="volume" type="range" min="0" max="100"
+              /></label>
+              <button
+                type="button"
+                id="fullscreen-toggle"
+                aria-pressed="false"
+                hidden
+              >
+                Fullscreen
+              </button>
+            </div>
+            <button type="button" data-action="back">Back</button>
+          </section>
+          <section
+            data-screen="instructions"
+            aria-labelledby="instructions-heading"
+            hidden
+          >
+            <h2 id="instructions-heading" tabindex="-1">How to Play</h2>
+            <p>
+              Move with ← → or A/D. Tap Space to fire. Press P or Esc to pause.
+              On touch screens, use the buttons below the field.
+            </p>
+            <p>
+              Bunkers absorb shots from both sides. Enemies erase cover they
+              touch.
+            </p>
+            <p>
+              Enemies earn 10, 20 or 30 points. The bonus craft earns 50–300. At
+              1,500 points you earn one extra ship.
+            </p>
+            <p>
+              Clear each wave before the formation reaches the dashed line. The
+              run ends at zero ships or if the line is breached.
+            </p>
+            <button type="button" data-action="back">Back</button>
+          </section>
+          <section
+            data-screen="leaderboard"
+            aria-labelledby="leaderboard-heading"
+            hidden
+          >
+            <h2 id="leaderboard-heading" tabindex="-1">Leaderboard</h2>
+            <p id="rankings-empty">No scores recorded yet.</p>
+            <ol id="rankings"></ol>
+            <button type="button" data-action="back">Back</button>
+          </section>
+          <section data-screen="paused" aria-labelledby="paused-heading" hidden>
+            <h2 id="paused-heading">Paused</h2>
+            <button type="button" data-action="start">Resume</button>
+            <button type="button" data-action="main-menu">Main Menu</button>
+          </section>
+          <section data-screen="lost" aria-labelledby="lost-heading" hidden>
+            <h2 id="lost-heading">Game Over</h2>
+            <p>Final score <span id="final-score">0</span></p>
+            <form id="initials-form" hidden>
+              <label
+                >Initials
+                <input
+                  name="initials"
+                  type="text"
+                  required
+                  minlength="3"
+                  maxlength="3"
+                  pattern="[A-Za-z0-9]{3}"
+                  autocapitalize="characters"
+                  autocomplete="off"
+                  spellcheck="false"
+              /></label>
+              <p>Enter three letters or numbers to save your score.</p>
+              <div class="menu-actions">
+                <button type="submit">Save</button>
+                <button type="button" data-action="skip">Skip</button>
+              </div>
+            </form>
+            <div class="menu-actions">
+              <button type="button" data-action="start">Play Again</button>
+              <button type="button" data-action="main-menu">Main Menu</button>
+            </div>
+          </section>
+        </div>
       </div>
       <footer role="status">Loading</footer>
-      <nav aria-label="Keyboard controls">
-        <span><kbd>←</kbd><kbd>→</kbd> Move</span
-        ><span><kbd>Space</kbd> Fire</span><span><kbd>P</kbd> Pause</span>
+      <nav id="keyboard-controls" aria-label="Keyboard controls">
+        <span><kbd>←</kbd><kbd>→</kbd> Move</span>
+        <span><kbd>Space</kbd> Fire</span><span><kbd>P</kbd> Pause</span>
       </nav>
-      <div
-        class="presentation-controls"
-        aria-label="Display and audio controls"
-      >
-        <button type="button" id="crt-toggle" aria-pressed="false">CRT</button>
-        <button type="button" id="mute-toggle" aria-pressed="false">
-          Mute
+      <nav id="touch-controls" aria-label="Touch controls" hidden>
+        <button type="button" id="touch-left" aria-label="Move left">←</button>
+        <button type="button" id="touch-right" aria-label="Move right">
+          →
         </button>
-        <button
-          type="button"
-          id="fullscreen-toggle"
-          aria-pressed="false"
-          hidden
-        >
-          Fullscreen
-        </button>
-        <label
-          >Volume <input id="volume" type="range" min="0" max="100"
-        /></label>
-      </div>
+        <button type="button" id="touch-fire">Fire</button>
+        <button type="button" id="touch-pause">Pause</button>
+      </nav>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

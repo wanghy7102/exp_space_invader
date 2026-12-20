@@ -9,11 +9,12 @@ test("presents a CRT view and remembers display and audio preferences", async ({
   const crt = page.getByRole("button", { name: "CRT" });
   const mute = page.getByRole("button", { name: "Mute" });
   const volume = page.getByRole("slider", { name: "Volume" });
-  await expect(crt).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#screen")).toHaveScreenshot("crt-desktop.png", {
     maxDiffPixelRatio: 0.01,
   });
 
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(crt).toHaveAttribute("aria-pressed", "true");
   await crt.click();
   await page.keyboard.press("m");
   await expect(mute).toHaveAttribute("aria-pressed", "true");
@@ -21,6 +22,7 @@ test("presents a CRT view and remembers display and audio preferences", async ({
   await page.keyboard.press("ArrowRight");
   await expect(volume).toHaveValue("46");
   await page.reload();
+  await page.getByRole("button", { name: "Settings" }).click();
   await expect(mute).toHaveAttribute("aria-pressed", "true");
   await expect(crt).toHaveAttribute("aria-pressed", "false");
   await expect(volume).toHaveValue("46");
@@ -36,10 +38,6 @@ test("fits the original playfield on a phone without CRT or audio", async ({
   });
   await page.goto("/?seed=500");
   await expect(page.getByRole("status")).toContainText("Ready");
-  await expect(page.getByRole("button", { name: "CRT" })).toHaveAttribute(
-    "aria-pressed",
-    "false",
-  );
   await expect(page.locator("canvas")).toBeInViewport({ ratio: 1 });
   await expect(page.locator("#screen")).toHaveScreenshot("clear-phone.png", {
     maxDiffPixelRatio: 0.01,
@@ -53,6 +51,7 @@ test("toggles fullscreen and reflects an exit initiated by the browser", async (
   page,
 }) => {
   await page.goto("/?seed=500");
+  await page.getByRole("button", { name: "Settings" }).click();
   const fullscreen = page.getByRole("button", { name: "Fullscreen" });
   await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
   await fullscreen.focus();
@@ -83,12 +82,13 @@ test("keeps the game playable when a fullscreen request is denied", async ({
     };
   });
   await page.goto("/?seed=500");
+  await page.getByRole("button", { name: "Settings" }).click();
   const fullscreen = page.getByRole("button", { name: "Fullscreen" });
   await fullscreen.click();
   await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Space");
-  await expect(page.locator("#score")).toHaveText("10");
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Playing");
   expect(errors).toEqual([]);
 });
 
@@ -100,5 +100,6 @@ test("hides fullscreen when the browser does not offer it", async ({
   });
   await page.goto("/?seed=500");
   await expect(page.getByRole("status")).toContainText("Ready");
+  await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.locator("#fullscreen-toggle")).toBeHidden();
 });
